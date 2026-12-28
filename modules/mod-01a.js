@@ -1378,7 +1378,7 @@ export const mod01a = {
             ${q.isRequeue ? "↻ ULANG KELEMAHAN · " : ""}${q.tag}
           </div>
 
-          <div class="arena-prompt tabular" style="font-size:52px;">${q.frac.pct}</div>
+          <div class="arena-prompt tabular" style="font-size:clamp(34px, 11vw, 52px);">${q.frac.pct}</div>
           <div style="font-size:13.5px;color:var(--muted);margin-top:-10px;">Setara dengan pecahan berapa? (Klik atau pencet tombol <strong>1–4</strong>)</div>
 
           <div class="choice-grid" id="recog-choices"></div>
