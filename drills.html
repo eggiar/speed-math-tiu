@@ -404,6 +404,7 @@
     </p>
   </main>
 
+  <script src="./drill-engine.js"></script>
   <script>
     (function () {
       "use strict";
@@ -420,9 +421,9 @@
           category: ["Matematika", "TIU"],
           status: "live",
           featured: true,
-          desc: "Perkalian dasar, Angka Kunci TIU (11–25), kuadrat 11–20, dan pembagian balik. Auto-submit ala Zetamac dengan tracker soal paling lambat.",
+          desc: "Jalur 12 level bertahap ala Duolingo, mode Survival Adaptif (naik tier tiap 5 benar), dan mode bebas Zetamac. Auto-submit tanpa Enter.",
           url: "./speed-math-drill.html",
-          meta: "60–180 dtk · Auto-submit",
+          meta: "Lv.1–12 · Adaptif · Bebas",
           statKey: "speed_math_best",
         },
         {
@@ -476,16 +477,15 @@
 
       function readSpeedMathBest() {
         try {
-          const raw = localStorage.getItem("speed_math_tiu_highscores_v1");
-          if (!raw) return null;
-          const all = JSON.parse(raw);
-          let best = 0;
-          for (const list of Object.values(all)) {
-            if (Array.isArray(list) && list.length > 0 && list[0].score > best) {
-              best = list[0].score;
-            }
+          if (window.DrillEngine) {
+            const eng = window.DrillEngine.createEngine("speed-math-tiu");
+            const s = eng.getSummary(12, 2);
+            const parts = [`Lv.${s.unlockedLevel}/12`];
+            if (s.dailyStreak > 0) parts.push(`🔥 ${s.dailyStreak}h`);
+            if (s.bestSurvival) parts.push(`Adaptif: ${s.bestSurvival.score}`);
+            return parts.join(" · ");
           }
-          return best > 0 ? `Rekor terbaik: ${best}` : null;
+          return null;
         } catch {
           return null;
         }
