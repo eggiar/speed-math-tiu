@@ -1088,52 +1088,185 @@
         });
       }
 
-      // ---------- Audio ----------
+      // ---------- Loud Arcade / MOBA Audio Engine (BGM + Rich SFX) ----------
       let audioCtx = null;
-      function getAudio() {
-        if (!state.soundOn) return null;
+      let masterGain = null;
+      let bgmTimer = null;
+      let bgmStep = 0;
+      let bgmBpm = 128;
+
+      function ensureAudio() {
         try {
           if (!audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -16;
+            comp.knee.value = 18;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.14;
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.92;
+            comp.connect(masterGain);
+            masterGain.connect(audioCtx.destination);
+            audioCtx._comp = comp;
           }
-          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
           return audioCtx;
-        } catch { return null; }
+        } catch {
+          return null;
+        }
       }
-      function playTone(freq, dur, type = "triangle", gainPeak = 0.08, delay = 0) {
+
+      function getAudio() {
+        if (!state.soundOn) return null;
+        return ensureAudio();
+      }
+
+      function playTone(freq, dur, type = "triangle", gainPeak = 0.22, delay = 0, freqEnd = null) {
         const ctx = getAudio();
-        if (!ctx) return;
+        if (!ctx || !ctx._comp) return;
         const t = ctx.currentTime + delay;
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, t);
+        if (freqEnd != null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t + dur);
+        }
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(gainPeak, t + 0.008);
+        g.gain.linearRampToValueAtTime(gainPeak, t + 0.007);
         g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(g); g.connect(ctx.destination);
-        osc.start(t); osc.stop(t + dur + 0.02);
+        osc.connect(g);
+        g.connect(ctx._comp);
+        osc.start(t);
+        osc.stop(t + dur + 0.025);
+      }
+
+      function playNoise(dur, gainPeak = 0.12, delay = 0, hpFreq = 2600) {
+        const ctx = getAudio();
+        if (!ctx || !ctx._comp) return;
+        const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "highpass";
+        filter.frequency.value = hpFreq;
+        const g = ctx.createGain();
+        const t = ctx.currentTime + delay;
+        g.gain.setValueAtTime(gainPeak, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(ctx._comp);
+        src.start(t);
+        src.stop(t + dur + 0.02);
+      }
+
+      // Procedural energetic electronic BGM (kick + hi-hat + bass + arpeggio)
+      const BGM_BASS = [110, 110, 130.8, 130.8, 146.8, 146.8, 164.8, 130.8];
+      const BGM_ARP = [
+        440, 523.25, 659.25, 880,
+        523.25, 659.25, 783.99, 1046.5,
+        587.33, 698.46, 880, 1174.66,
+        659.25, 783.99, 987.77, 1318.5,
+      ];
+
+      function tickBgm() {
+        if (!state.soundOn || !state.running) return;
+        const step = bgmStep % 16;
+        // Kick on quarter notes
+        if (step % 4 === 0) {
+          playTone(135, 0.13, "sine", 0.24, 0, 42);
+        }
+        // Crisp hi-hat on off-beats
+        if (step % 2 === 1) {
+          playNoise(0.04, 0.055, 0, 4800);
+        }
+        // Driving synth bass
+        if (step % 2 === 0) {
+          const bassNote = BGM_BASS[Math.floor(step / 2) % BGM_BASS.length];
+          playTone(bassNote, 0.14, "sawtooth", 0.055, 0);
+        }
+        // Upbeat arcade arpeggio
+        const arpNote = BGM_ARP[step % BGM_ARP.length];
+        playTone(arpNote, 0.11, "triangle", 0.042, 0);
+        bgmStep += 1;
+      }
+
+      function startBgm(bpm = 128) {
+        stopBgm();
+        bgmBpm = bpm;
+        if (!state.soundOn) return;
+        ensureAudio();
+        const stepMs = Math.round((60000 / bpm) / 2); // 8th-note grid
+        tickBgm();
+        bgmTimer = setInterval(tickBgm, stepMs);
+      }
+
+      function stopBgm() {
+        if (bgmTimer) {
+          clearInterval(bgmTimer);
+          bgmTimer = null;
+        }
+      }
+
+      // Rich SFX for every single user action
+      function sfxKey(len = 1) {
+        const pitch = 380 + Math.min(len, 6) * 65;
+        playTone(pitch, 0.055, "triangle", 0.16, 0, pitch * 1.18);
+      }
+      function sfxDel() {
+        playTone(300, 0.06, "sine", 0.14, 0, 180);
+      }
+      function sfxClick() {
+        playTone(620, 0.055, "triangle", 0.15, 0, 740);
+      }
+      function sfxStart() {
+        playTone(392, 0.1, "sawtooth", 0.16, 0);
+        playTone(523.25, 0.11, "sawtooth", 0.16, 0.07);
+        playTone(659.25, 0.12, "triangle", 0.2, 0.14);
+        playTone(783.99, 0.22, "triangle", 0.24, 0.21);
+        playNoise(0.08, 0.08, 0.21, 3200);
       }
       function sfxCorrect(streak) {
-        const b = Math.min(streak, 16) * 16;
-        playTone(540 + b, 0.085, "triangle", 0.085, 0);
-        playTone(720 + b, 0.10, "sine", 0.055, 0.035);
+        const boost = Math.min(streak, 15) * 22;
+        playTone(580 + boost, 0.1, "triangle", 0.24, 0);
+        playTone(870 + boost, 0.12, "triangle", 0.2, 0.035);
+        playTone(1160 + boost, 0.16, "sine", 0.16, 0.065);
+        if (streak > 0 && streak % 3 === 0) {
+          playNoise(0.06, 0.09, 0.02, 4200);
+        }
       }
       function sfxTierUp() {
-        playTone(523, 0.11, "triangle", 0.1, 0);
-        playTone(659, 0.12, "triangle", 0.1, 0.06);
-        playTone(784, 0.14, "triangle", 0.11, 0.12);
-        playTone(1046, 0.24, "sine", 0.12, 0.18);
+        playTone(523.25, 0.12, "sawtooth", 0.18, 0);
+        playTone(659.25, 0.13, "sawtooth", 0.18, 0.06);
+        playTone(783.99, 0.15, "triangle", 0.24, 0.12);
+        playTone(1046.5, 0.28, "triangle", 0.28, 0.18);
+        playTone(1318.5, 0.34, "sine", 0.22, 0.22);
+        playNoise(0.12, 0.1, 0.18, 3600);
       }
-      function sfxWarn() { playTone(240, 0.14, "sawtooth", 0.045, 0); }
-      function sfxKey() { playTone(290, 0.028, "sine", 0.022, 0); }
-      function sfxTickLow() { playTone(880, 0.04, "square", 0.02, 0); }
+      function sfxWarn() {
+        playTone(230, 0.14, "sawtooth", 0.22, 0, 140);
+        playTone(170, 0.18, "sawtooth", 0.2, 0.08, 100);
+      }
+      function sfxTickLow() {
+        playTone(960, 0.06, "square", 0.14, 0);
+        playTone(120, 0.09, "sine", 0.22, 0, 65);
+      }
       function sfxPass() {
-        playTone(523.25, 0.13, "triangle", 0.095, 0);
-        playTone(659.25, 0.13, "triangle", 0.095, 0.09);
-        playTone(783.99, 0.2, "triangle", 0.1, 0.18);
-        playTone(1046.5, 0.32, "sine", 0.11, 0.29);
+        stopBgm();
+        playTone(523.25, 0.14, "sawtooth", 0.18, 0);
+        playTone(659.25, 0.14, "sawtooth", 0.18, 0.09);
+        playTone(783.99, 0.18, "triangle", 0.24, 0.18);
+        playTone(1046.5, 0.36, "triangle", 0.28, 0.28);
+        playTone(1318.5, 0.42, "sine", 0.22, 0.32);
+        playNoise(0.14, 0.1, 0.28, 3800);
       }
 
       // ---------- Visual Feedback ----------
@@ -1466,6 +1599,8 @@
         renderTierDots();
 
         switchScreen("game");
+        sfxStart();
+        startBgm(128);
         advancePathQuestion();
       }
 
@@ -1569,6 +1704,7 @@
             els.btnResultPrimary.onclick = () => nextId > state.activeLevelId ? startPathRound(nextId, 0) : startSurvival();
           }
         } else {
+          stopBgm();
           sfxWarn();
           els.btnResultPrimary.textContent = "↻ Coba Lagi Level Ini";
           els.btnResultPrimary.onclick = () => startPathRound(state.activeLevelId, state.activeRoundIdx);
@@ -1609,6 +1745,8 @@
         renderTierDots();
 
         switchScreen("game");
+        sfxStart();
+        startBgm(142);
         renderQuestion(genSurvivalQuestion(1), false);
 
         state.timerId = setInterval(() => {
@@ -1712,6 +1850,8 @@
         renderTierDots();
 
         switchScreen("game");
+        sfxStart();
+        startBgm(130);
         nextFreeQuestion();
 
         state.timerId = setInterval(() => {
@@ -1918,7 +2058,9 @@
 
       function stopToMenu() {
         clearInterval(state.timerId);
+        stopBgm();
         state.running = false;
+        sfxClick();
         renderMenu();
         switchScreen("menu");
       }
@@ -1963,17 +2105,29 @@
       function toggleSound() {
         state.soundOn = !state.soundOn;
         savePrefs(); syncSound();
-        if (state.soundOn) playTone(620, 0.08, "triangle", 0.08);
-        showToast(state.soundOn ? "Suara aktif" : "Suara dibisukan");
+        if (state.soundOn) {
+          sfxTierUp();
+          if (state.running) startBgm(state.mode === "survival" ? 142 : 128);
+        } else {
+          stopBgm();
+        }
+        showToast(state.soundOn ? "Suara & BGM aktif 🔊" : "Suara dibisukan 🔇");
       }
       els.btnSoundMenu.addEventListener("click", toggleSound);
       els.btnSoundGame.addEventListener("click", toggleSound);
 
-      els.answerInput.addEventListener("input", (e) => handleAnswerInput(e.target.value));
+      els.answerInput.addEventListener("input", (e) => {
+        const clean = e.target.value.replace(/\D+/g, "");
+        if (clean.length > 0 && clean !== String(state.currentQ?.answer)) {
+          sfxKey(clean.length);
+        }
+        handleAnswerInput(e.target.value);
+      });
       els.answerInput.addEventListener("keydown", (e) => {
         if (e.key === "Escape") { stopToMenu(); return; }
         if (e.key === "Enter") { e.preventDefault(); return; }
-        const allowed = ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Tab"];
+        if (e.key === "Backspace" || e.key === "Delete") { sfxDel(); return; }
+        const allowed = ["ArrowLeft", "ArrowRight", "Tab"];
         if (allowed.includes(e.key) || e.ctrlKey || e.metaKey) return;
         if (!/^\d$/.test(e.key)) e.preventDefault();
       });
@@ -1984,12 +2138,15 @@
         if (e.key === "Escape") { stopToMenu(); return; }
         if (e.key === "Backspace" || e.key === "Delete") {
           e.preventDefault();
+          sfxDel();
           els.answerInput.value = els.answerInput.value.slice(0, -1);
           return;
         }
         if (/^\d$/.test(e.key)) {
           e.preventDefault();
-          handleAnswerInput((els.answerInput.value + e.key).slice(0, 6));
+          const next = (els.answerInput.value + e.key).slice(0, 6);
+          if (next !== String(state.currentQ?.answer)) sfxKey(next.length);
+          handleAnswerInput(next);
         }
       });
 
@@ -2003,9 +2160,13 @@
         if (!btn || !state.running) return;
         e.preventDefault();
         const k = btn.dataset.key;
-        if (k === "clear") { els.answerInput.value = ""; sfxKey(); }
-        else if (k === "del") { els.answerInput.value = els.answerInput.value.slice(0, -1); sfxKey(); }
-        else if (/^\d$/.test(k)) { sfxKey(); handleAnswerInput((els.answerInput.value + k).slice(0, 6)); }
+        if (k === "clear") { els.answerInput.value = ""; sfxDel(); }
+        else if (k === "del") { els.answerInput.value = els.answerInput.value.slice(0, -1); sfxDel(); }
+        else if (/^\d$/.test(k)) {
+          const next = (els.answerInput.value + k).slice(0, 6);
+          if (next !== String(state.currentQ?.answer)) sfxKey(next.length);
+          handleAnswerInput(next);
+        }
       });
 
       syncSound();
