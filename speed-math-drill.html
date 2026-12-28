@@ -603,6 +603,50 @@
     .weak-ms { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 750; color: #fca5a5; background: var(--rose-soft); padding: 2px 8px; border-radius: 8px; }
 
     .result-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+    /* Instant Tips & Copyable AI Prompt */
+    .tips-box {
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      border-radius: 14px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tips-title { font-size: 0.78rem; font-weight: 800; color: #fde68a; text-transform: uppercase; letter-spacing: 0.05em; }
+    .tips-list { margin: 0; padding-left: 18px; font-size: 0.86rem; color: #fef3c7; display: flex; flex-direction: column; gap: 4px; }
+
+    .ai-prompt-card {
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.10), var(--surface));
+      border: 1.5px solid rgba(56, 189, 248, 0.38);
+      border-radius: 14px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .ai-prompt-head {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .btn-copy-ai {
+      appearance: none; border: none; border-radius: 11px; padding: 10px 14px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #031522; font-family: var(--font-sans); font-size: 0.88rem; font-weight: 850;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: transform 0.08s, filter 0.15s;
+    }
+    .btn-copy-ai:hover { filter: brightness(1.08); }
+    .btn-copy-ai:active { transform: scale(0.97); }
+    .prompt-details summary {
+      font-size: 0.8rem; color: var(--text-muted); cursor: pointer; font-weight: 650; user-select: none;
+    }
+    .prompt-preview {
+      margin: 8px 0 0; padding: 10px 12px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--font-mono); font-size: 0.76rem;
+      line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow-y: auto;
+    }
     .btn-primary {
       appearance: none; border: none; border-radius: 13px; padding: 14px 14px;
       background: linear-gradient(135deg, #22c55e, #16a34a);
@@ -906,6 +950,25 @@
         <ul id="result-weak-list" class="weak-list"></ul>
       </section>
 
+      <div id="tips-box" class="tips-box" style="display:none;">
+        <div class="tips-title">💡 Tips Cepat</div>
+        <ul id="tips-list" class="tips-list"></ul>
+      </div>
+
+      <section id="ai-prompt-card" class="ai-prompt-card">
+        <div class="ai-prompt-head">
+          <div>
+            <div style="font-size:0.9rem; font-weight:800; color:#e0f2fe;">🤖 Evaluasi &amp; Diajari AI</div>
+            <div style="font-size:0.76rem; color:var(--text-muted);">Paste ke ChatGPT / Gemini / Claude biar dikasih trik &amp; 3 soal latihan</div>
+          </div>
+          <button id="btn-copy-ai-prompt" type="button" class="btn-copy-ai">📋 Salin Prompt AI</button>
+        </div>
+        <details class="prompt-details">
+          <summary>Lihat / sembunyikan isi prompt</summary>
+          <pre id="ai-prompt-preview" class="prompt-preview"></pre>
+        </details>
+      </section>
+
       <div class="result-actions">
         <button id="btn-result-primary" type="button" class="btn-primary">Lanjut →</button>
         <button id="btn-result-menu" type="button" class="btn-secondary">Kembali ke Menu</button>
@@ -1073,6 +1136,10 @@
         metric3: $("metric-3"),
         metric3Lbl: $("metric-3-lbl"),
         resultWeakList: $("result-weak-list"),
+        tipsBox: $("tips-box"),
+        tipsList: $("tips-list"),
+        btnCopyAiPrompt: $("btn-copy-ai-prompt"),
+        aiPromptPreview: $("ai-prompt-preview"),
         btnResultPrimary: $("btn-result-primary"),
         btnResultMenu: $("btn-result-menu"),
       };
@@ -1688,7 +1755,20 @@
         els.metric3.textContent = String(evalRes.dailyStreak);
         els.metric3Lbl.textContent = "Streak Hari";
 
-        renderWeakList(state.answers);
+        const slowest = renderWeakList(state.answers);
+        renderTipsAndAiPrompt({
+          drillName: "Speed Math Drill TIU",
+          modeLabel: `Jalur Level · Lv.${state.activeLevelId} (${state.activeRoundIdx === 1 ? "Uji Lulus" : "Pemanasan"})`,
+          statusLabel: evalRes.passed ? "LULUS" : "BELUM LULUS (Tetap di level ini)",
+          scoreText: `${evalRes.roundsPassed}/${ROUNDS_PER_LEVEL} ronde lulus · ${evalRes.stars}/3 bintang`,
+          accuracyPct: evalRes.accuracyPct,
+          avgMs,
+          targetMs: state.targetMs,
+          weakItems: slowest,
+          passed: evalRes.passed,
+          failedSpeed: !evalRes.passedSpeed,
+          failedAcc: !evalRes.passedAcc,
+        });
 
         if (evalRes.passed) {
           sfxPass();
@@ -1812,7 +1892,20 @@
         els.metric3.textContent = String(state.bestStreak);
         els.metric3Lbl.textContent = "Best Streak";
 
-        renderWeakList(state.answers);
+        const slowest = renderWeakList(state.answers);
+        renderTipsAndAiPrompt({
+          drillName: "Speed Math Drill TIU",
+          modeLabel: `Level Adaptif (Survival) · Maks Tier ${state.survMaxTier}`,
+          statusLabel: isRecord ? "REKOR BARU" : "Selesai Survival",
+          scoreText: `${total} soal benar (Tier ${state.survMaxTier})`,
+          accuracyPct: null,
+          avgMs,
+          targetMs: 0,
+          weakItems: slowest,
+          passed: total >= 15,
+          failedSpeed: false,
+          failedAcc: false,
+        });
         els.btnResultPrimary.textContent = "⚡ Main Adaptif Lagi";
         els.btnResultPrimary.onclick = () => startSurvival();
         switchScreen("result");
@@ -1927,7 +2020,20 @@
         els.metric3.textContent = String(state.bestStreak);
         els.metric3Lbl.textContent = "Best Streak";
 
-        renderWeakList(state.answers);
+        const slowest = renderWeakList(state.answers);
+        renderTipsAndAiPrompt({
+          drillName: "Speed Math Drill TIU",
+          modeLabel: `Mode Bebas · ${FREE_META[state.preset]} (${state.freeDuration} dtk)`,
+          statusLabel: isRecord ? "REKOR BARU" : "Selesai Mode Bebas",
+          scoreText: `${total} soal (${rate}/mnt)`,
+          accuracyPct: null,
+          avgMs,
+          targetMs: 0,
+          weakItems: slowest,
+          passed: total >= 20,
+          failedSpeed: false,
+          failedAcc: false,
+        });
         els.btnResultPrimary.textContent = "↻ Ulangi Mode Bebas";
         els.btnResultPrimary.onclick = () => startFree();
         switchScreen("result");
@@ -2034,16 +2140,16 @@
         const grouped = {};
         for (const a of answers) {
           if (!grouped[a.key]) grouped[a.key] = { ...a, totalMs: a.ms, count: 1 };
-          else { grouped[a.key].totalMs += a.ms; grouped[a.key].count += 1; }
+          else { grouped[a.key].totalMs += a.ms; grouped[a.key].count += 1; if (a.clean === false) grouped[a.key].clean = false; }
         }
         const slowest = Object.values(grouped)
-          .map((g) => ({ key: g.key, label: g.label, answer: g.answer, avgMs: Math.round(g.totalMs / g.count) }))
+          .map((g) => ({ key: g.key, label: g.label, answer: g.answer, clean: g.clean, avgMs: Math.round(g.totalMs / g.count) }))
           .sort((a, b) => b.avgMs - a.avgMs)
           .slice(0, 5);
         els.resultWeakList.replaceChildren();
         if (slowest.length === 0) {
           els.resultWeakList.innerHTML = `<li class="hs-empty">Belum ada data waktu respons.</li>`;
-          return;
+          return [];
         }
         slowest.forEach((it) => {
           const li = document.createElement("li");
@@ -2054,6 +2160,64 @@
           `;
           els.resultWeakList.appendChild(li);
         });
+        return slowest;
+      }
+
+      let currentAiPrompt = "";
+      function renderTipsAndAiPrompt(ctx) {
+        const tips = window.DrillEngine.getInstantMathTips(
+          ctx.weakItems,
+          ctx.passed,
+          ctx.failedSpeed,
+          ctx.failedAcc
+        );
+        els.tipsList.replaceChildren();
+        if (tips.length > 0) {
+          els.tipsBox.style.display = "flex";
+          tips.forEach((t) => {
+            const li = document.createElement("li");
+            li.textContent = t;
+            els.tipsList.appendChild(li);
+          });
+        } else {
+          els.tipsBox.style.display = "none";
+        }
+
+        currentAiPrompt = window.DrillEngine.buildAiEvalPrompt(ctx);
+        els.aiPromptPreview.textContent = currentAiPrompt;
+        els.btnCopyAiPrompt.textContent = "📋 Salin Prompt AI";
+      }
+
+      async function copyAiPrompt() {
+        if (!currentAiPrompt) return;
+        sfxClick();
+        let ok = false;
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(currentAiPrompt);
+            ok = true;
+          } catch {}
+        }
+        if (!ok) {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = currentAiPrompt;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            ok = document.execCommand("copy");
+            ta.remove();
+          } catch {}
+        }
+        if (ok) {
+          els.btnCopyAiPrompt.textContent = "✅ Tersalin! Paste ke AI";
+          sfxCorrect(6);
+          showToast("Prompt evaluasi tersalin! Siap paste ke AI.");
+        } else {
+          showToast("Buka pratinjau lalu blok & salin manual.");
+        }
       }
 
       function stopToMenu() {
@@ -2080,6 +2244,7 @@
       els.btnSkipQ.addEventListener("click", skipPathQuestion);
       els.btnResetMenu.addEventListener("click", stopToMenu);
       els.btnResultMenu.addEventListener("click", stopToMenu);
+      els.btnCopyAiPrompt.addEventListener("click", copyAiPrompt);
 
       els.presetGrid.addEventListener("click", (e) => {
         const card = e.target.closest(".preset-card");
