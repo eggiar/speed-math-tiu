@@ -1439,22 +1439,17 @@
         state.firstPassCount = 0;
         state.seenKeys = new Set();
 
-        // Build 12-question queue (up to 3 weighted weak items mixed in!)
+        // Build 12-question queue (avoid duplicate questions in the same round)
         state.queue = [];
         for (let i = 0; i < ROUND_LEN; i++) {
           let q = null;
-          if (i % 4 === 1) {
-            const weak = engine.pickWeightedWeakForLevel();
-            if (weak && weak.key !== state.lastQKey && !state.queue.some((x) => x.key === weak.key)) {
-              q = { key: weak.key, label: weak.label, answer: weak.answer, isRequeue: false };
-            }
+          let tries = 0;
+          do { q = genByKind(lvl.gen); tries++; }
+          while (tries < 24 && state.queue.some((x) => x.key === q.key));
+          if (tries >= 24 && state.queue.length > 0 && q.key === state.queue[state.queue.length - 1].key) {
+            q = genByKind(lvl.gen);
           }
-          if (!q) {
-            let tries = 0;
-            do { q = genByKind(lvl.gen); tries++; }
-            while (tries < 8 && state.queue.length > 0 && q.key === state.queue[state.queue.length - 1].key);
-          }
-          state.queue.push(q);
+          state.queue.push({ ...q, isRequeue: false });
         }
 
         els.hudLeftLabel.textContent = "Soal";
@@ -1819,12 +1814,11 @@
           engine.recordAnswerWeakness(q.key, q.label, q.answer, ms, wasSlow);
 
           if (state.mode === "path") {
-            const firstTime = !state.seenKeys.has(q.key);
-            if (firstTime) {
-              state.seenKeys.add(q.key);
+            // Only penalize if this question was re-queued (skipped/failed) or answered too slowly
+            const cleanOk = !q.isRequeue && !wasSlow;
+            if (!q.isRequeue) {
               state.firstPassCount += 1;
             }
-            const cleanOk = firstTime && !wasSlow;
             state.answers.push({ key: q.key, label: q.label, answer: q.answer, ms, clean: cleanOk });
             state.cleanCount += 1;
 
