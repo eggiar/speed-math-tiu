@@ -2527,3 +2527,178 @@ button:active:not(:disabled) {
     height: 400px;
   }
 }
+
+/* =========================================================
+   MOBILE OVERFLOW GUARD (HP / layar sempit <= 640px & tablet)
+   ========================================================= */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.shell,
+.main,
+.stage,
+.card,
+.stack,
+.module-header > div,
+.mul-scroll,
+.tabs,
+.phet-frame-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tabs {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.mul-scroll {
+  width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.card img,
+.card svg,
+.card canvas,
+.card video {
+  max-width: 100%;
+  height: auto;
+}
+
+.card pre,
+.card code,
+.footer-note code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.card table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1080px) {
+  .topbar {
+    height: auto;
+    min-height: 58px;
+    padding: 8px 14px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .topbar-right {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 8px 10px;
+  }
+
+  .topbar-left {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .topbar-right {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    gap: 6px;
+  }
+
+  .topbar-right::-webkit-scrollbar {
+    display: none;
+  }
+
+  .topbar-right > * {
+    flex-shrink: 0;
+  }
+
+  .xp-pill {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+
+  .main {
+    padding: 12px 10px 36px;
+  }
+
+  .stage {
+    gap: 14px;
+  }
+
+  .module-header {
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+
+  .module-title {
+    font-size: 20px;
+    word-break: break-word;
+  }
+
+  .module-subtitle {
+    font-size: 13.5px;
+  }
+
+  .card {
+    padding: 14px 12px;
+    border-radius: 13px;
+  }
+
+  .equation-banner {
+    padding: 12px;
+  }
+
+  .equation-main {
+    font-size: 20px;
+    word-break: break-word;
+  }
+
+  .readout-value {
+    font-size: 22px;
+  }
+
+  .frac-seg {
+    height: 62px;
+    font-size: 13px;
+  }
+
+  .sim-wall-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .modal-card,
+  .modal-panel {
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+
+  .url-row {
+    flex-wrap: wrap;
+  }
+
+  .url-code {
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+}
