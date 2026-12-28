@@ -1,0 +1,214 @@
+{
+  "targetDate": "2027-04-01",
+  "roadmap": [
+    {
+      "id": 0,
+      "title": "Refleks Perkalian & Pembagian Kilat 1–10 (15 Inti)",
+      "topic": "Matematika Penunjang",
+      "status": "Terkonfirmasi",
+      "bloom": "C2",
+      "evidence": "Lulus review H+1 (`2026-12-26`): `7×9=63`, `54÷9=6`, `72÷9=8` (3/3 bersih, bebas jebakan −1/+1). Sebelumnya Mode 1=100%, Mode 2 `×6&×7`=95%, Mode 3 `div`=95%.",
+      "interval": "H+3",
+      "nextReview": "2026-12-29",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "id": 1,
+      "title": "Aritmetika Cepat, Pecahan, Persen, Rasio & Perbandingan",
+      "topic": "Matematika Penunjang",
+      "status": "Sedang",
+      "bloom": "C3",
+      "evidence": "**Bagian 1A (Persen↔Pecahan Istimewa) Terkonfirmasi (`2026-12-26`)**: Tab 4 Uji Cepat CAT **3/3 (28,0 dtk, percobaan 1)** + transfer mandiri (`37,5%×96=36`, `83,33%×120=100`, `87,5%×160=140`). Review 1A `H+1` = `2026-12-27`. **Sisa Modul #1:** Bagian 1B (Rasio & Perbandingan).",
+      "interval": "H+1 (1A)",
+      "nextReview": "2026-12-27",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "id": 2,
+      "title": "Aljabar Dasar, Manipulasi Rumus & Persamaan Linear/Kuadrat",
+      "topic": "Matematika Penunjang",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 3,
+      "title": "Geometri Dasar, Trigonometri & Vektor",
+      "topic": "Matematika Penunjang",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 4,
+      "title": "Fungsi, Pembacaan Grafik & Dasar Turunan/Integral (untuk Fisika)",
+      "topic": "Matematika Penunjang",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 5,
+      "title": "Besaran, Satuan, Dimensi & Pengukuran",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 6,
+      "title": "Kinematika (GLB, GLBB, Gerak Parabola & Melingkar)",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 7,
+      "title": "Dinamika Newton, Usaha, Energi & Momentum",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 8,
+      "title": "Fluida Statis & Dinamis",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 9,
+      "title": "Suhu, Kalor & Termodinamika",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 10,
+      "title": "Getaran, Gelombang, Bunyi & Optik",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 11,
+      "title": "Listrik Statis, Listrik Dinamis & Kemagnetan / Induksi EM",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 12,
+      "title": "Fisika Modern & Inti",
+      "topic": "Fisika SMA / SKB",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 13,
+      "title": "TIU — Verbal (Silogisme, Penalaran Analitis & Penalaran Induktif — KepmenPANRB 674/2026)",
+      "topic": "SKD CPNS",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-25"
+    },
+    {
+      "id": 14,
+      "title": "TIU — Numerik (Deret, Berhitung Cepat, Perbandingan Kuantitatif, Soal Cerita)",
+      "topic": "SKD CPNS",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 15,
+      "title": "TIU — Figural (Analogi Gambar, Serial & Penalaran Matriks — KepmenPANRB 674/2026)",
+      "topic": "SKD CPNS",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-25"
+    },
+    {
+      "id": 16,
+      "title": "TWK — Penalaran Kebangsaan (Nasionalisme, Integritas, Bela Negara, Pilar Negara, Bahasa)",
+      "topic": "SKD CPNS",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 17,
+      "title": "TKP — Strategi Opsi Skor 5 (Pelayanan Publik, Jejaring, Sosbud, TIK, Profesionalisme, Anti-Radikalisme)",
+      "topic": "SKD CPNS",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    },
+    {
+      "id": 18,
+      "title": "Pedagogik — Teori Belajar, Kurikulum Merdeka/Modul Ajar, Asesmen & Miskonsepsi Fisika",
+      "topic": "SKB Pedagogik",
+      "status": "Belum",
+      "bloom": "—",
+      "evidence": "—",
+      "interval": "—",
+      "nextReview": "—",
+      "updatedAt": "2026-12-24"
+    }
+  ]
+}
