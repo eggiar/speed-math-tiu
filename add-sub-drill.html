@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Refleks +/− Drill TIU</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #121821;
+      --surface-2: #18212e;
+      --surface-hover: #1f2b3b;
+      --border: #243244;
+      --border-strong: #334863;
+      --text: #eef4fc;
+      --text-muted: #91a4bd;
+      --text-dim: #64768e;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.15);
+      --violet: #a78bfa;
+      --violet-soft: rgba(167, 139, 250, 0.15);
+      --radius: 16px;
+      --radius-sm: 11px;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; max-width: 100%; min-height: 100dvh;
+      background: var(--bg); color: var(--text); font-family: var(--font-sans);
+      line-height: 1.45; overflow-x: hidden;
+    }
+
+    body {
+      display: flex; flex-direction: column;
+      background-image:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(34, 197, 94, 0.08), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 85% 110%, rgba(56, 189, 248, 0.06), transparent 65%);
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+    .screen { display: none; width: 100%; max-width: 100%; min-height: 100dvh; flex-direction: column; overflow-x: hidden; }
+    .screen.active { display: flex; }
+
+    /* Feedback overlays */
+    #flash-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 50; opacity: 0;
+      background: radial-gradient(circle at center, rgba(34, 197, 94, 0.12) 0%, rgba(34, 197, 94, 0.28) 100%);
+      box-shadow: inset 0 0 0 3px rgba(34, 197, 94, 0.72);
+      transition: opacity 0.22s ease-out;
+    }
+    #flash-overlay.flash-on { opacity: 1; transition: opacity 0.03s ease-in; }
+    #flash-overlay.flash-combo {
+      background: radial-gradient(circle at center, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.30) 100%);
+      box-shadow: inset 0 0 0 4px rgba(245, 158, 11, 0.9);
+    }
+    #flash-overlay.flash-warn {
+      background: radial-gradient(circle at center, rgba(251, 113, 133, 0.10) 0%, rgba(251, 113, 133, 0.26) 100%);
+      box-shadow: inset 0 0 0 4px rgba(251, 113, 133, 0.85);
+    }
+
+    #burst-layer { position: fixed; inset: 0; pointer-events: none; z-index: 45; overflow: hidden; }
+    .particle {
+      position: absolute; width: 8px; height: 8px; border-radius: 999px;
+      animation: burstMove 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes burstMove {
+      0% { transform: translate(0, 0) scale(1.1); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0.15); opacity: 0; }
+    }
+
+    #combo-banner {
+      position: fixed; top: 74px; left: 50%; transform: translateX(-50%) scale(0.7);
+      z-index: 60; pointer-events: none; opacity: 0;
+      padding: 6px 18px; border-radius: 999px; font-weight: 900; font-size: 0.95rem;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.45);
+      transition: transform 0.18s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.18s ease;
+    }
+    #combo-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(16px);
+      z-index: 70; pointer-events: none; opacity: 0;
+      padding: 9px 16px; border-radius: 999px; background: var(--surface-2);
+      border: 1px solid var(--border-strong); color: var(--text); font-size: 0.84rem; font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ================= MENU ================= */
+    .menu-shell {
+      width: 100%; max-width: 720px; margin: 0 auto;
+      padding: 16px 14px calc(36px + var(--safe-bottom));
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+      font-weight: 900; font-size: 1.15rem; color: var(--green);
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(56, 189, 248, 0.16));
+      border: 1px solid rgba(34, 197, 94, 0.42);
+    }
+    .brand-title { margin: 0; font-size: 1.2rem; font-weight: 850; letter-spacing: -0.02em; }
+    .brand-sub { margin: 1px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .icon-btn {
+      appearance: none; border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--text); border-radius: var(--radius-sm); padding: 7px 10px;
+      font-size: 0.78rem; font-weight: 700; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 5px; transition: background 0.12s, border-color 0.12s;
+    }
+    .icon-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+    .icon-btn.off { opacity: 0.5; }
+    .icon-btn.on-bgm { border-color: rgba(167, 139, 250, 0.55); background: var(--violet-soft); color: #ddd6fe; }
+    .icon-btn.on-sfx { border-color: rgba(56, 189, 248, 0.55); background: var(--accent-soft); color: #bae6fd; }
+
+    .stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-pill {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
+      padding: 9px 10px; text-align: center;
+    }
+    .stat-val { font-size: 1.15rem; font-weight: 850; line-height: 1.1; }
+    .stat-lbl { font-size: 0.71rem; color: var(--text-muted); margin-top: 2px; font-weight: 600; }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 5px;
+    }
+    .tab-btn {
+      appearance: none; border: none; background: transparent; color: var(--text-muted);
+      border-radius: 10px; padding: 9px 4px; font-size: 0.78rem; font-weight: 750;
+      cursor: pointer; transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn.active { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+    .panel { display: none; flex-direction: column; gap: 12px; }
+    .panel.active { display: flex; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 15px; display: flex; flex-direction: column; gap: 12px;
+    }
+
+    /* Path List */
+    .path-list { display: flex; flex-direction: column; gap: 9px; }
+    .level-node {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+      appearance: none; border: 1.5px solid var(--border); background: var(--surface);
+      color: var(--text); border-radius: 15px; padding: 12px 14px; cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+    .level-node:hover:not(.locked) { border-color: var(--accent); background: var(--surface-2); }
+    .level-node:active:not(.locked) { transform: scale(0.99); }
+    .level-node.locked { opacity: 0.48; cursor: not-allowed; }
+    .level-node.mastered { border-color: rgba(34, 197, 94, 0.45); background: linear-gradient(90deg, rgba(34, 197, 94, 0.08), var(--surface)); }
+    .level-node.current { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25); }
+
+    .lv-badge {
+      width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 900; font-size: 0.95rem;
+      background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text);
+    }
+    .level-node.mastered .lv-badge { background: var(--green-soft); border-color: rgba(34, 197, 94, 0.5); color: var(--green); }
+    .level-node.current .lv-badge { background: var(--accent-soft); border-color: rgba(56, 189, 248, 0.55); color: var(--accent); }
+
+    .lv-body { flex: 1; min-width: 0; }
+    .lv-title { font-weight: 800; font-size: 0.94rem; margin: 0; }
+    .lv-desc { font-size: 0.78rem; color: var(--text-muted); margin: 2px 0 0; }
+    .lv-meta { font-size: 0.72rem; color: var(--text-dim); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .lv-right { text-align: right; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+    .stars { font-size: 0.88rem; letter-spacing: 1px; color: #f59e0b; }
+    .stars .dim { color: var(--border-strong); }
+    .round-pill {
+      font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .round-pill.done { background: var(--green-soft); border-color: rgba(34, 197, 94, 0.45); color: var(--green); }
+
+    /* Tricks Tab */
+    .trick-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
+      padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .trick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .trick-title { font-weight: 850; font-size: 0.96rem; margin: 0; color: var(--accent); }
+    .trick-tag {
+      font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: var(--green-soft); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .trick-body { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+    .trick-ex {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 12px; font-family: var(--font-mono); font-size: 0.84rem; color: var(--text);
+      line-height: 1.6;
+    }
+    .pairs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .pair-chip {
+      background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 10px;
+      padding: 7px 4px; text-align: center; font-family: var(--font-mono); font-weight: 800; font-size: 0.85rem;
+    }
+    .pair-chip span { color: var(--green); }
+
+    /* Buttons & options */
+    .btn-primary {
+      width: 100%; appearance: none; border: none; border-radius: 14px; padding: 14px 18px;
+      font-size: 0.98rem; font-weight: 850; color: #05131f; cursor: pointer;
+      background: linear-gradient(135deg, #22c55e, #38bdf8);
+      box-shadow: 0 8px 22px rgba(34, 197, 94, 0.25);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-primary:active { transform: scale(0.985); }
+
+    .btn-ghost {
+      width: 100%; appearance: none; border: 1.5px solid var(--border-strong); background: var(--surface-2);
+      color: var(--text); border-radius: 13px; padding: 12px 16px; font-size: 0.9rem; font-weight: 750;
+      cursor: pointer; transition: background 0.12s, border-color 0.12s;
+    }
+    .btn-ghost:hover { background: var(--surface-hover); border-color: var(--accent); }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .preset-btn {
+      appearance: none; text-align: left; background: var(--surface-2); border: 1.5px solid var(--border);
+      border-radius: 13px; padding: 11px 12px; color: var(--text); cursor: pointer;
+    }
+    .preset-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+    .preset-name { font-weight: 800; font-size: 0.88rem; }
+    .preset-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }
+
+    .dur-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .dur-btn {
+      appearance: none; background: var(--surface-2); border: 1.5px solid var(--border);
+      border-radius: 11px; padding: 10px 8px; color: var(--text); font-weight: 800; font-size: 0.86rem; cursor: pointer;
+    }
+    .dur-btn.active { border-color: var(--accent); background: var(--accent-soft); color: #e0f2fe; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 13px; cursor: pointer; user-select: none;
+    }
+    .toggle-title { font-weight: 750; font-size: 0.86rem; }
+    .toggle-sub { font-size: 0.73rem; color: var(--text-muted); }
+    .switch {
+      width: 42px; height: 24px; border-radius: 999px; background: var(--border-strong);
+      position: relative; flex-shrink: 0; transition: background 0.15s;
+    }
+    .switch::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+      border-radius: 999px; background: #fff; transition: transform 0.15s;
+    }
+    .toggle-row.on .switch { background: var(--green); }
+    .toggle-row.on .switch::after { transform: translateX(18px); }
+
+    .hs-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .hs-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 9px; background: var(--surface-2);
+      border: 1px solid rgba(36, 50, 68, 0.7); font-size: 0.82rem;
+    }
+    .hs-empty { font-size: 0.8rem; color: var(--text-dim); text-align: center; padding: 8px 0; }
+
+    /* Survival hero */
+    .surv-hero {
+      text-align: center; padding: 18px 14px; border-radius: 16px;
+      background: linear-gradient(160deg, rgba(245, 158, 11, 0.12), rgba(251, 113, 133, 0.08));
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .surv-tag {
+      display: inline-block; font-size: 0.72rem; font-weight: 850; padding: 3px 10px;
+      border-radius: 999px; background: var(--amber-soft); color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.4); margin-bottom: 8px;
+    }
+
+    /* ================= GAME ================= */
+    .hud {
+      width: 100%; padding: 10px 12px 8px; display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--border); background: rgba(11, 15, 20, 0.9);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .hud-box {
+      flex: 1; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 5px 10px; text-align: center; min-width: 0;
+    }
+    .hud-lbl { font-size: 0.65rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .hud-val { font-size: 1.05rem; font-weight: 900; line-height: 1.2; }
+    .hud-box.urgent { border-color: var(--rose); background: var(--rose-soft); }
+    .hud-box.urgent .hud-val { color: var(--rose); }
+
+    .pace-track { width: 100%; height: 5px; background: var(--surface-2); overflow: hidden; flex-shrink: 0; }
+    .pace-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--green), var(--accent)); transform-origin: left center; }
+    .pace-fill.warn { background: linear-gradient(90deg, var(--amber), var(--rose)); }
+
+    .stage {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 12px; width: 100%; max-width: 680px; margin: 0 auto; gap: 10px; min-height: 0;
+    }
+    .stage-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .mode-pill {
+      font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border-strong); color: var(--text-muted);
+    }
+    .requeue-pill {
+      display: none; font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+      background: var(--amber-soft); border: 1px solid rgba(245, 158, 11, 0.5); color: var(--amber);
+    }
+    .requeue-pill.show { display: inline-flex; }
+
+    .tier-dots { display: none; gap: 5px; }
+    .tier-dots.show { display: flex; }
+    .tier-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--border-strong); }
+    .tier-dot.on { background: var(--amber); box-shadow: 0 0 8px rgba(245, 158, 11, 0.7); }
+
+    .q-box {
+      width: 100%; text-align: center; padding: 18px 12px;
+      border-radius: 20px; background: var(--surface); border: 1.5px solid var(--border);
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .q-box.shake { animation: shakeX 0.28s ease; border-color: var(--rose); }
+    .q-box.pop { animation: popOk 0.22s ease; border-color: var(--green); }
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      75% { transform: translateX(8px); }
+    }
+    @keyframes popOk {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.03); }
+      100% { transform: scale(1); }
+    }
+
+    .q-text {
+      font-family: var(--font-mono); font-size: clamp(2.3rem, 10vw, 4rem);
+      font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; color: var(--text);
+    }
+    .q-sub { font-size: 0.78rem; color: var(--text-dim); margin-top: 6px; min-height: 18px; }
+
+    .ans-input {
+      width: min(260px, 85%); text-align: center; font-family: var(--font-mono);
+      font-size: clamp(1.9rem, 7vw, 2.7rem); font-weight: 900;
+      padding: 10px 14px; border-radius: 14px; outline: none;
+      background: var(--surface-2); border: 2px solid var(--border-strong); color: var(--accent);
+      margin-top: 12px;
+    }
+    .ans-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
+
+    .speed-hint { font-size: 0.78rem; color: var(--text-muted); min-height: 20px; text-align: center; }
+    .speed-hint.warn { color: var(--rose); font-weight: 700; }
+    .speed-hint.ok { color: var(--green); font-weight: 700; }
+
+    .inline-actions { display: flex; gap: 8px; justify-content: center; }
+    .mini-btn {
+      appearance: none; background: var(--surface); border: 1px solid var(--border-strong);
+      color: var(--text-muted); border-radius: 10px; padding: 6px 12px; font-size: 0.78rem; font-weight: 750;
+      cursor: pointer;
+    }
+    .mini-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    /* Numpad */
+    .numpad-wrap {
+      width: 100%; max-width: 420px; margin: 0 auto;
+      padding: 6px 10px calc(12px + var(--safe-bottom)); flex-shrink: 0;
+    }
+    .numpad-wrap.hidden { display: none; }
+    .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .np-key {
+      appearance: none; border: 1px solid var(--border-strong); background: var(--surface-2);
+      color: var(--text); border-radius: 13px; padding: 14px 0; font-family: var(--font-mono);
+      font-size: 1.35rem; font-weight: 850; cursor: pointer; user-select: none; touch-action: manipulation;
+    }
+    .np-key:active { background: var(--accent-soft); border-color: var(--accent); transform: scale(0.96); }
+    .np-key.util { font-family: var(--font-sans); font-size: 0.92rem; color: var(--text-muted); }
+
+    /* ================= RESULT ================= */
+    .result-shell {
+      width: 100%; max-width: 680px; margin: 0 auto;
+      padding: 18px 14px calc(36px + var(--safe-bottom));
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .result-hero {
+      text-align: center; padding: 20px 14px; border-radius: 18px;
+      background: var(--surface); border: 1.5px solid var(--border);
+    }
+    .result-hero.pass { border-color: rgba(34, 197, 94, 0.55); background: linear-gradient(160deg, rgba(34, 197, 94, 0.12), var(--surface)); }
+    .result-hero.fail { border-color: rgba(251, 113, 133, 0.5); background: linear-gradient(160deg, rgba(251, 113, 133, 0.10), var(--surface)); }
+    .record-pill {
+      display: none; font-size: 0.72rem; font-weight: 900; padding: 3px 10px;
+      border-radius: 999px; background: var(--amber-soft); color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.45); margin-bottom: 6px;
+    }
+    .record-pill.show { display: inline-block; }
+    .result-stars { font-size: 2rem; letter-spacing: 6px; color: #f59e0b; min-height: 36px; }
+    .result-stars .dim { color: var(--border-strong); }
+    .result-score { font-size: 2.3rem; font-weight: 950; margin: 2px 0; }
+    .result-sub { font-size: 0.86rem; color: var(--text-muted); margin: 4px 0 0; }
+
+    .gate-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .gate-box {
+      border-radius: 12px; padding: 10px 12px; border: 1px solid var(--border);
+      background: var(--surface); font-size: 0.82rem; font-weight: 750; text-align: center;
+    }
+    .gate-box.ok { border-color: rgba(34, 197, 94, 0.5); color: var(--green); background: var(--green-soft); }
+    .gate-box.no { border-color: rgba(251, 113, 133, 0.5); color: var(--rose); background: var(--rose-soft); }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 11px 8px; text-align: center; }
+    .metric-val { font-size: 1.25rem; font-weight: 900; }
+    .metric-lbl { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+    .weak-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+    .weak-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 0.85rem;
+    }
+    .tips-list { margin: 0; padding-left: 18px; font-size: 0.84rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 5px; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    @media (max-width: 480px) {
+      .preset-grid { grid-template-columns: 1fr; }
+      .pairs-grid { grid-template-columns: repeat(5, 1fr); }
+      .tab-btn { font-size: 0.72rem; padding: 8px 2px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="flash-overlay" aria-hidden="true"></div>
+  <div id="burst-layer" aria-hidden="true"></div>
+  <div id="combo-banner" aria-hidden="true"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ================= MENU SCREEN ================= -->
+  <section id="screen-menu" class="screen active">
+    <div class="menu-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">+/−</div>
+          <div>
+            <h1 class="brand-title">Refleks +/− Drill</h1>
+            <p class="brand-sub">Bangun otot refleks penjumlahan &amp; pengurangan dari nol</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-bgm-menu" class="icon-btn on-bgm" type="button">🎵 BGM</button>
+          <button id="btn-sfx-menu" class="icon-btn on-sfx" type="button">🔊 SFX</button>
+          <a href="./drills.html" class="icon-btn">← Drill</a>
+        </div>
+      </header>
+
+      <div class="stats-strip">
+        <div class="stat-pill">
+          <div id="stat-streak" class="stat-val tabular">0h</div>
+          <div class="stat-lbl">Streak Harian</div>
+        </div>
+        <div class="stat-pill">
+          <div id="stat-mastered" class="stat-val tabular">0/12</div>
+          <div class="stat-lbl">Level Lulus</div>
+        </div>
+        <div class="stat-pill">
+          <div id="stat-stars" class="stat-val tabular">0/36</div>
+          <div class="stat-lbl">Bintang</div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="path" type="button">Jalur 12 Lv</button>
+        <button class="tab-btn" data-tab="survival" type="button">Survival</button>
+        <button class="tab-btn" data-tab="free" type="button">Bebas</button>
+        <button class="tab-btn" data-tab="tricks" type="button">Trik Cepat</button>
+      </nav>
+
+      <!-- TAB: PATH -->
+      <div id="panel-path" class="panel active">
+        <div class="card" style="padding:11px 14px; gap:4px;">
+          <div style="font-size:0.84rem; font-weight:800;">Aturan Lulus Tiap Level (2 Ronde: Pemanasan + Uji Lulus)</div>
+          <div style="font-size:0.76rem; color:var(--text-muted);">
+            Akurasi bersih <strong style="color:var(--green)">≥ 90%</strong> &amp; rata-rata kecepatan memenuhi target. Jawaban otomatis dicek tanpa tekan Enter. Soal salah diulang otomatis!
+          </div>
+        </div>
+        <div id="path-list" class="path-list"></div>
+      </div>
+
+      <!-- TAB: SURVIVAL -->
+      <div id="panel-survival" class="panel">
+        <div class="surv-hero">
+          <div class="surv-tag">MODE TEGANG · ADAPTIF</div>
+          <h2 style="margin:0; font-size:1.25rem; font-weight:900;">Survival Refleks +/−</h2>
+          <p style="margin:6px auto 14px; max-width:460px; font-size:0.84rem; color:var(--text-muted);">
+            Mulai dari 20 detik. Tiap jawaban benar menambah waktu &amp; skor. Tiap 5 benar, Tier naik &amp; tempo BGM makin ngebut!
+          </p>
+          <div id="surv-best-tag" style="font-size:0.8rem; color:var(--amber); font-weight:800; margin-bottom:12px;">Belum ada rekor</div>
+          <button id="btn-start-survival" class="btn-primary" type="button">MULAI SURVIVAL →</button>
+        </div>
+        <div class="card">
+          <div style="font-weight:800; font-size:0.88rem;">Rekor Survival Terbaik</div>
+          <ul id="survival-hs-list" class="hs-list"></ul>
+        </div>
+      </div>
+
+      <!-- TAB: FREE -->
+      <div id="panel-free" class="panel">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-weight:800; font-size:0.9rem;">Pilih Paket Soal</span>
+            <span id="selected-mode-tag" style="font-size:0.74rem; color:var(--accent); font-weight:800;">Pasangan 10 &amp; 1 Digit</span>
+          </div>
+          <div id="preset-grid" class="preset-grid">
+            <button class="preset-btn active" data-preset="dasar" type="button">
+              <div class="preset-name">Pasangan 10 &amp; 1 Digit</div>
+              <div class="preset-sub">Fondasi refleks paling cepat</div>
+            </button>
+            <button class="preset-btn" data-preset="bridge" type="button">
+              <div class="preset-name">Lompat Puluhan</div>
+              <div class="preset-sub">Mis. 27 + 8, 52 − 9, 46 + 19</div>
+            </button>
+            <button class="preset-btn" data-preset="two" type="button">
+              <div class="preset-name">2 Digit Penuh</div>
+              <div class="preset-sub">Tanpa &amp; dengan simpan/pinjam</div>
+            </button>
+            <button class="preset-btn" data-preset="comp100" type="button">
+              <div class="preset-name">Komplemen 100</div>
+              <div class="preset-sub">100 − 37, 100 − 64, dsb.</div>
+            </button>
+            <button class="preset-btn" data-preset="campuran" type="button" style="grid-column: 1 / -1;">
+              <div class="preset-name">Campuran TIU (+/−)</div>
+              <div class="preset-sub">Semua pola dari 1 digit sampai 3 digit ringan</div>
+            </button>
+          </div>
+
+          <div style="font-weight:800; font-size:0.86rem; margin-top:4px;">Durasi</div>
+          <div id="duration-row" class="dur-row">
+            <button class="dur-btn active" data-dur="60" type="button">60 dtk</button>
+            <button class="dur-btn" data-dur="120" type="button">120 dtk</button>
+            <button class="dur-btn" data-dur="180" type="button">180 dtk</button>
+          </div>
+
+          <div id="toggle-sub" class="toggle-row on" role="switch" aria-checked="true" tabindex="0">
+            <div>
+              <div class="toggle-title">Sertakan Pengurangan (−)</div>
+              <div class="toggle-sub">Matikan jika ingin fokus penjumlahan (+) saja dulu</div>
+            </div>
+            <div class="switch"></div>
+          </div>
+
+          <div id="toggle-numpad" class="toggle-row" role="switch" aria-checked="false" tabindex="0">
+            <div>
+              <div class="toggle-title">Tampilkan Numpad Layar</div>
+              <div class="toggle-sub">Otomatis aktif di HP/layar sentuh</div>
+            </div>
+            <div class="switch"></div>
+          </div>
+
+          <button id="btn-start-free" class="btn-primary" type="button">MULAI MODE BEBAS →</button>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:800; font-size:0.88rem;">Skor Terbaik — <span id="hs-mode-name">Pasangan 10 &amp; 1 Digit</span></div>
+          <ul id="hs-list" class="hs-list"></ul>
+        </div>
+      </div>
+
+      <!-- TAB: TRICKS -->
+      <div id="panel-tricks" class="panel">
+        <div class="trick-card">
+          <div class="trick-head">
+            <h3 class="trick-title">1. Pasangan 10 (Make-10) — Jangkar Utama</h3>
+            <span class="trick-tag">WAJIB REFLEKS</span>
+          </div>
+          <p class="trick-body">Hampir semua hitung cepat +/− berujung pada melihat "kurang berapa ke 10?". Hafalkan 5 pasangan ini sampai otomatis tanpa menghitung jari:</p>
+          <div class="pairs-grid">
+            <div class="pair-chip">1+<span>9</span></div>
+            <div class="pair-chip">2+<span>8</span></div>
+            <div class="pair-chip">3+<span>7</span></div>
+            <div class="pair-chip">4+<span>6</span></div>
+            <div class="pair-chip">5+<span>5</span></div>
+          </div>
+        </div>
+
+        <div class="trick-card">
+          <div class="trick-head">
+            <h3 class="trick-title">2. Trik ±9, ±8, ±19 (Bulatkan ke 10 / 20)</h3>
+            <span class="trick-tag">Hemat 2 Detik</span>
+          </div>
+          <p class="trick-body">Jangan pernah menambah atau mengurangi 9 secara langsung. Lompat ke 10 dulu, lalu geser 1:</p>
+          <div class="trick-ex">
+            +9  →  +10 lalu −1   &nbsp;(47 + 9 = 57 − 1 = <strong>56</strong>)<br/>
+            −9  →  −10 lalu +1   &nbsp;(53 − 9 = 43 + 1 = <strong>44</strong>)<br/>
+            +8  →  +10 lalu −2   &nbsp;(26 + 8 = 36 − 2 = <strong>34</strong>)<br/>
+            +19 →  +20 lalu −1   &nbsp;(37 + 19 = 57 − 1 = <strong>56</strong>)
+          </div>
+        </div>
+
+        <div class="trick-card">
+          <div class="trick-head">
+            <h3 class="trick-title">3. Jembatan Puluhan (Pecah Angka)</h3>
+            <span class="trick-tag">Anti Stuck</span>
+          </div>
+          <p class="trick-body">Saat melewati puluhan, berhenti dulu di kelipatan 10 terdekat:</p>
+          <div class="trick-ex">
+            27 + 8  →  (27 + 3) + 5  =  30 + 5  = <strong>35</strong><br/>
+            34 − 7  →  (34 − 4) − 3  =  30 − 3  = <strong>27</strong><br/>
+            38 + 47 →  (38 + 40) + 7 =  78 + 7  = <strong>85</strong>
+          </div>
+        </div>
+
+        <div class="trick-card">
+          <div class="trick-head">
+            <h3 class="trick-title">4. Komplemen 100 (Trik "Depan 9, Belakang 10")</h3>
+            <span class="trick-tag">Kunci TIU</span>
+          </div>
+          <p class="trick-body">Untuk menghitung <strong>100 − AB</strong> (selain belakang 0): buat digit depan jadi <strong>9</strong>, digit belakang jadi <strong>10</strong>:</p>
+          <div class="trick-ex">
+            100 − 37  →  (9−3)(10−7)  = <strong>63</strong><br/>
+            100 − 64  →  (9−6)(10−4)  = <strong>36</strong><br/>
+            100 − 28  →  (9−2)(10−8)  = <strong>72</strong>
+          </div>
+        </div>
+
+        <button class="btn-primary" type="button" id="btn-tricks-go">Siap! Mulai Level 1 (Pasangan 10) →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= GAME SCREEN ================= -->
+  <section id="screen-game" class="screen">
+    <header class="hud">
+      <div id="hud-left-box" class="hud-box">
+        <div id="hud-left-label" class="hud-lbl">Soal</div>
+        <div id="hud-left" class="hud-val tabular">1/12</div>
+      </div>
+      <div class="hud-box">
+        <div id="hud-score-label" class="hud-lbl">Skor</div>
+        <div id="hud-score" class="hud-val tabular">0</div>
+      </div>
+      <div id="hud-third-box" class="hud-box">
+        <div id="hud-third-label" class="hud-lbl">Streak</div>
+        <div id="hud-third" class="hud-val tabular">0</div>
+      </div>
+      <button id="btn-bgm-game" class="icon-btn on-bgm" type="button" title="Toggle BGM">🎵</button>
+      <button id="btn-sfx-game" class="icon-btn on-sfx" type="button" title="Toggle SFX">🔊</button>
+      <button id="btn-quit" class="icon-btn" type="button" title="Kembali ke Menu">✕</button>
+    </header>
+
+    <div class="pace-track"><div id="pace-fill" class="pace-fill"></div></div>
+
+    <main class="stage">
+      <div class="stage-meta">
+        <span id="game-mode-label" class="mode-pill">Lv.1 · Pasangan 10</span>
+        <span id="requeue-badge" class="requeue-pill">↻ Ulang Soal Salah</span>
+        <div id="tier-dots" class="tier-dots" aria-hidden="true">
+          <span class="tier-dot"></span><span class="tier-dot"></span>
+          <span class="tier-dot"></span><span class="tier-dot"></span><span class="tier-dot"></span>
+        </div>
+      </div>
+
+      <div id="question-box" class="q-box">
+        <div id="question-text" class="q-text tabular">7 + 3</div>
+        <div id="question-hint" class="q-sub"></div>
+        <input id="answer-input" class="ans-input tabular" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="?" aria-label="Jawaban" />
+      </div>
+
+      <div id="speed-hint" class="speed-hint">Ketik angka langsung — otomatis lanjut tanpa Enter</div>
+
+      <div class="inline-actions">
+        <button id="btn-skip-q" class="mini-btn" type="button">Lewati / Lihat Jawaban</button>
+      </div>
+    </main>
+
+    <div id="numpad-wrap" class="numpad-wrap hidden">
+      <div class="numpad">
+        <button class="np-key" data-np="7" type="button">7</button>
+        <button class="np-key" data-np="8" type="button">8</button>
+        <button class="np-key" data-np="9" type="button">9</button>
+        <button class="np-key" data-np="4" type="button">4</button>
+        <button class="np-key" data-np="5" type="button">5</button>
+        <button class="np-key" data-np="6" type="button">6</button>
+        <button class="np-key" data-np="1" type="button">1</button>
+        <button class="np-key" data-np="2" type="button">2</button>
+        <button class="np-key" data-np="3" type="button">3</button>
+        <button class="np-key util" data-np="clear" type="button">C</button>
+        <button class="np-key" data-np="0" type="button">0</button>
+        <button class="np-key util" data-np="del" type="button">⌫</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RESULT SCREEN ================= -->
+  <section id="screen-result" class="screen">
+    <div class="result-shell">
+      <div id="result-hero" class="result-hero">
+        <div id="result-record-pill" class="record-pill">REKOR BARU!</div>
+        <div id="result-stars" class="result-stars"></div>
+        <div id="result-mode-label" style="font-size:0.8rem; color:var(--text-muted); font-weight:750;"></div>
+        <div id="result-score" class="result-score tabular">100%</div>
+        <p id="result-comment" class="result-sub"></p>
+      </div>
+
+      <div id="gate-checks" class="gate-grid" style="display:none;">
+        <div id="gate-acc" class="gate-box">Akurasi</div>
+        <div id="gate-speed" class="gate-box">Kecepatan</div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div id="metric-1" class="metric-val tabular">-</div>
+          <div id="metric-1-lbl" class="metric-lbl">Akurasi</div>
+        </div>
+        <div class="metric-card">
+          <div id="metric-2" class="metric-val tabular">-</div>
+          <div id="metric-2-lbl" class="metric-lbl">Rata-rata</div>
+        </div>
+        <div class="metric-card">
+          <div id="metric-3" class="metric-val tabular">-</div>
+          <div id="metric-3-lbl" class="metric-lbl">Max Streak</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:800; font-size:0.9rem;">Soal Terlemah / Perlu Diasah</div>
+        <ul id="result-weak-list" class="weak-list"></ul>
+      </div>
+
+      <div id="tips-box" class="card" style="display:none;">
+        <div style="font-weight:800; font-size:0.9rem;">Tips Refleks Cepat</div>
+        <ul id="tips-list" class="tips-list"></ul>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-result-primary" class="btn-primary" type="button">Lanjut</button>
+        <button id="btn-result-menu" class="btn-ghost" type="button">Kembali ke Menu</button>
+      </div>
+      <button id="btn-copy-prompt" class="btn-ghost" type="button">📋 Salin Laporan untuk Evaluasi Tutor</button>
+    </div>
+  </section>
+
+  <script src="./drill-engine.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const DRILL_ID = "add-sub-tiu";
+      const PREFS_KEY = "add_sub_tiu_prefs_v1";
+      const FREE_SCORES_KEY = "add_sub_tiu_highscores_v1";
+      const ROUND_LEN = 12;
+      const ROUNDS_PER_LEVEL = 2;
+
+      const engine = window.DrillEngine ? window.DrillEngine.createEngine(DRILL_ID) : null;
+
+      const LEVELS = [
+        { id: 1,  title: "Pasangan 10 (Make-10)",     desc: "10 − a dan a + ? = 10",       targetMs: 2600, gen: "make10" },
+        { id: 2,  title: "Tambah 1 Digit Dasar",      desc: "(2..9) + (2..9)",             targetMs: 2800, gen: "add_1d" },
+        { id: 3,  title: "Kurang Belasan → 1 Digit",  desc: "(10..18) − (2..9)",           targetMs: 3200, gen: "sub_teen" },
+        { id: 4,  title: "Campuran 1 Digit (+/−)",    desc: "Acak tambah & kurang dasar",  targetMs: 2900, gen: "mix_1d" },
+        { id: 5,  title: "Lompat Puluhan (+)",        desc: "2 digit + (6..9), mis. 27+8", targetMs: 3600, gen: "bridge_add" },
+        { id: 6,  title: "Lompat Puluhan (−)",        desc: "2 digit − (6..9), mis. 34−7", targetMs: 3900, gen: "bridge_sub" },
+        { id: 7,  title: "Trik +9, −9, +19 & Bulat",  desc: "Puluhan bulat & ±9/±19",      targetMs: 3500, gen: "near_ten" },
+        { id: 8,  title: "2 Digit Tanpa Simpan/Pinjam", desc: "Mis. 23 + 45, 78 − 34",     targetMs: 4000, gen: "two_clean" },
+        { id: 9,  title: "2 Digit + dengan Simpan",   desc: "Mis. 38 + 47, 56 + 29",       targetMs: 4800, gen: "two_carry" },
+        { id: 10, title: "2 Digit − dengan Pinjam",   desc: "Mis. 72 − 38, 85 − 47",       targetMs: 5200, gen: "two_borrow" },
+        { id: 11, title: "Komplemen 100",             desc: "100 − AB (depan 9, blk 10)",  targetMs: 3800, gen: "comp100" },
+        { id: 12, title: "Boss Campuran TIU (+/−)",   desc: "Semua pola +/− & 3 digit ringan", targetMs: 4200, gen: "boss" },
+      ];
+
+      const FREE_META = {
+        dasar: "Pasangan 10 & 1 Digit",
+        bridge: "Lompat Puluhan",
+        two: "2 Digit Penuh",
+        comp100: "Komplemen 100",
+        campuran: "Campuran TIU (+/−)",
+      };
+
+      const isTouchDevice = () =>
+        window.matchMedia("(pointer: coarse) and (hover: none)").matches;
+
+      function safeRead(k, fb) {
+        try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch { return fb; }
+      }
+      function safeWrite(k, v) {
+        try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+      }
+
+      const prefs = safeRead(PREFS_KEY, {});
+      const state = {
+        tab: prefs.tab || "path",
+        preset: prefs.preset || "dasar",
+        duration: [60, 120, 180].includes(prefs.duration) ? prefs.duration : 60,
+        includeSub: prefs.includeSub !== false,
+        bgmOn: prefs.bgmOn !== false,
+        sfxOn: prefs.sfxOn !== false,
+        useNumpad: typeof prefs.useNumpad === "boolean" ? prefs.useNumpad : isTouchDevice(),
+
+        mode: "path",
+        running: false,
+        timerId: null,
+        score: 0,
+        streak: 0,
+        bestStreak: 0,
+        currentQ: null,
+        lastQKey: "",
+        qStartMs: 0,
+        answers: [],
+
+        activeLevelId: 1,
+        activeRoundIdx: 0,
+        targetMs: 2600,
+        queue: [],
+        seenKeys: new Set(),
+        cleanCount: 0,
+        firstPassCount: 0,
+
+        survTimeLeft: 20,
+        survTier: 1,
+        survTierProgress: 0,
+        survMaxTier: 1,
+        survLastTick: 0,
+        survWarned: false,
+
+        freeDuration: 60,
+        freeLeft: 60,
+        freeStartWall: 0,
+        freeWarnSec: -1,
+        lastReportPrompt: "",
+        nextAction: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        screenMenu: $("screen-menu"),
+        screenGame: $("screen-game"),
+        screenResult: $("screen-result"),
+        flash: $("flash-overlay"),
+        burst: $("burst-layer"),
+        comboBanner: $("combo-banner"),
+        toast: $("toast"),
+
+        btnBgmMenu: $("btn-bgm-menu"),
+        btnSfxMenu: $("btn-sfx-menu"),
+        btnBgmGame: $("btn-bgm-game"),
+        btnSfxGame: $("btn-sfx-game"),
+
+        statStreak: $("stat-streak"),
+        statMastered: $("stat-mastered"),
+        statStars: $("stat-stars"),
+        pathList: $("path-list"),
+        survBestTag: $("surv-best-tag"),
+        survivalHsList: $("survival-hs-list"),
+        presetGrid: $("preset-grid"),
+        selectedModeTag: $("selected-mode-tag"),
+        durationRow: $("duration-row"),
+        toggleSub: $("toggle-sub"),
+        toggleNumpad: $("toggle-numpad"),
+        hsModeName: $("hs-mode-name"),
+        hsList: $("hs-list"),
+
+        hudLeftBox: $("hud-left-box"),
+        hudLeftLabel: $("hud-left-label"),
+        hudLeft: $("hud-left"),
+        hudScoreLabel: $("hud-score-label"),
+        hudScore: $("hud-score"),
+        hudThirdBox: $("hud-third-box"),
+        hudThirdLabel: $("hud-third-label"),
+        hudThird: $("hud-third"),
+        paceFill: $("pace-fill"),
+        gameModeLabel: $("game-mode-label"),
+        requeueBadge: $("requeue-badge"),
+        tierDots: $("tier-dots"),
+        questionBox: $("question-box"),
+        questionText: $("question-text"),
+        questionHint: $("question-hint"),
+        answerInput: $("answer-input"),
+        speedHint: $("speed-hint"),
+        numpadWrap: $("numpad-wrap"),
+
+        resultHero: $("result-hero"),
+        resultRecordPill: $("result-record-pill"),
+        resultStars: $("result-stars"),
+        resultModeLabel: $("result-mode-label"),
+        resultScore: $("result-score"),
+        resultComment: $("result-comment"),
+        gateChecks: $("gate-checks"),
+        gateAcc: $("gate-acc"),
+        gateSpeed: $("gate-speed"),
+        metric1: $("metric-1"), metric1Lbl: $("metric-1-lbl"),
+        metric2: $("metric-2"), metric2Lbl: $("metric-2-lbl"),
+        metric3: $("metric-3"), metric3Lbl: $("metric-3-lbl"),
+        resultWeakList: $("result-weak-list"),
+        tipsBox: $("tips-box"),
+        tipsList: $("tips-list"),
+        btnResultPrimary: $("btn-result-primary"),
+        btnResultMenu: $("btn-result-menu"),
+        btnCopyPrompt: $("btn-copy-prompt"),
+      };
+
+      function savePrefs() {
+        safeWrite(PREFS_KEY, {
+          tab: state.tab,
+          preset: state.preset,
+          duration: state.duration,
+          includeSub: state.includeSub,
+          bgmOn: state.bgmOn,
+          sfxOn: state.sfxOn,
+          useNumpad: state.useNumpad,
+        });
+      }
+
+      // ---------- Loud Arcade / MOBA Audio Engine (Separate BGM & SFX) ----------
+      let audioCtx = null;
+      let bgmTimer = null;
+      let bgmStep = 0;
+
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+            const comp = audioCtx.createDynamicsCompressor();
+            comp.threshold.value = -16;
+            comp.knee.value = 18;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.14;
+            const master = audioCtx.createGain();
+            master.gain.value = 0.94;
+            comp.connect(master);
+            master.connect(audioCtx.destination);
+            audioCtx._comp = comp;
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          return audioCtx;
+        } catch {
+          return null;
+        }
+      }
+
+      function playTone(freq, dur, type, gainPeak, delay, freqEnd, isBgm) {
+        if (isBgm ? !state.bgmOn : !state.sfxOn) return;
+        const ctx = ensureAudio();
+        if (!ctx || !ctx._comp) return;
+        const t = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        if (freqEnd != null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t + dur);
+        }
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(gainPeak || 0.22, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g);
+        g.connect(ctx._comp);
+        osc.start(t);
+        osc.stop(t + dur + 0.025);
+      }
+
+      function playNoise(dur, gainPeak, delay, hpFreq, isBgm) {
+        if (isBgm ? !state.bgmOn : !state.sfxOn) return;
+        const ctx = ensureAudio();
+        if (!ctx || !ctx._comp) return;
+        const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "highpass";
+        filter.frequency.value = hpFreq || 2600;
+        const g = ctx.createGain();
+        const t = ctx.currentTime + (delay || 0);
+        g.gain.setValueAtTime(gainPeak || 0.1, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(ctx._comp);
+        src.start(t);
+        src.stop(t + dur + 0.02);
+      }
+
+      const BGM_BASS = [110, 110, 130.8, 130.8, 146.8, 146.8, 164.8, 130.8];
+      const BGM_ARP = [
+        440, 523.25, 659.25, 880,
+        523.25, 659.25, 783.99, 1046.5,
+        587.33, 698.46, 880, 1174.66,
+        659.25, 783.99, 987.77, 1318.5,
+      ];
+
+      function tickBgm() {
+        if (!state.bgmOn || !state.running) return;
+        const step = bgmStep % 16;
+        if (step % 4 === 0) playTone(138, 0.13, "sine", 0.25, 0, 42, true);
+        if (step % 2 === 1) playNoise(0.04, 0.06, 0, 4800, true);
+        if (step % 2 === 0) {
+          const bassNote = BGM_BASS[Math.floor(step / 2) % BGM_BASS.length];
+          playTone(bassNote, 0.13, "sawtooth", 0.055, 0, null, true);
+        }
+        const arpNote = BGM_ARP[step % BGM_ARP.length];
+        playTone(arpNote, 0.11, "triangle", 0.045, 0, null, true);
+        bgmStep += 1;
+      }
+
+      function startBgm(bpm) {
+        stopBgm();
+        if (!state.bgmOn) return;
+        ensureAudio();
+        const stepMs = Math.round((60000 / (bpm || 128)) / 2);
+        tickBgm();
+        bgmTimer = setInterval(tickBgm, stepMs);
+      }
+
+      function stopBgm() {
+        if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+      }
+
+      function sfxClick() { playTone(640, 0.05, "triangle", 0.16, 0, 780); }
+      function sfxTab() { playTone(520, 0.06, "triangle", 0.16, 0, 720); }
+      function sfxKey(len) {
+        const pitch = 390 + Math.min(len || 1, 6) * 68;
+        playTone(pitch, 0.055, "triangle", 0.17, 0, pitch * 1.18);
+      }
+      function sfxDel() { playTone(310, 0.06, "sine", 0.15, 0, 175); }
+      function sfxStart() {
+        playTone(392, 0.1, "sawtooth", 0.16, 0);
+        playTone(523.25, 0.11, "sawtooth", 0.17, 0.07);
+        playTone(659.25, 0.12, "triangle", 0.22, 0.14);
+        playTone(783.99, 0.24, "triangle", 0.26, 0.21);
+        playNoise(0.08, 0.09, 0.21, 3200);
+      }
+      function sfxCorrect(streak) {
+        const boost = Math.min(streak, 15) * 24;
+        playTone(580 + boost, 0.1, "triangle", 0.25, 0);
+        playTone(870 + boost, 0.12, "triangle", 0.22, 0.035);
+        playTone(1160 + boost, 0.16, "sine", 0.18, 0.065);
+        if (streak > 0 && streak % 3 === 0) {
+          playNoise(0.07, 0.1, 0.02, 4200);
+        }
+      }
+      function sfxMilestone() {
+        playTone(523.25, 0.1, "sawtooth", 0.18, 0);
+        playTone(659.25, 0.11, "sawtooth", 0.18, 0.05);
+        playTone(783.99, 0.14, "triangle", 0.24, 0.1);
+        playTone(1046.5, 0.26, "triangle", 0.28, 0.16);
+      }
+      function sfxTierUp() {
+        playTone(523.25, 0.12, "sawtooth", 0.19, 0);
+        playTone(659.25, 0.13, "sawtooth", 0.19, 0.06);
+        playTone(783.99, 0.15, "triangle", 0.25, 0.12);
+        playTone(1046.5, 0.28, "triangle", 0.29, 0.18);
+        playTone(1318.5, 0.34, "sine", 0.22, 0.22);
+        playNoise(0.12, 0.1, 0.18, 3600);
+      }
+      function sfxWrong() {
+        playTone(230, 0.14, "sawtooth", 0.18, 0, 140);
+        playTone(170, 0.18, "sawtooth", 0.15, 0.08, 110);
+      }
+      function sfxUrgent() { playTone(880, 0.06, "square", 0.09, 0, 660); }
+      function sfxWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, i) => playTone(n, i === 4 ? 0.42 : 0.14, "triangle", 0.24, i * 0.08));
+        playNoise(0.14, 0.1, 0.32, 3400);
+      }
+
+      function syncAudioButtons() {
+        [els.btnBgmMenu, els.btnBgmGame].forEach((b) => {
+          b.classList.toggle("on-bgm", state.bgmOn);
+          b.classList.toggle("off", !state.bgmOn);
+          b.textContent = b === els.btnBgmMenu ? (state.bgmOn ? "🎵 BGM" : "🎵 Off") : "🎵";
+        });
+        [els.btnSfxMenu, els.btnSfxGame].forEach((b) => {
+          b.classList.toggle("on-sfx", state.sfxOn);
+          b.classList.toggle("off", !state.sfxOn);
+          b.textContent = b === els.btnSfxMenu ? (state.sfxOn ? "🔊 SFX" : "🔇 Off") : (state.sfxOn ? "🔊" : "🔇");
+        });
+      }
+
+      function toggleBgm() {
+        state.bgmOn = !state.bgmOn;
+        savePrefs();
+        syncAudioButtons();
+        if (state.bgmOn && state.running) {
+          startBgm(state.mode === "survival" ? Math.min(168, 128 + (state.survTier - 1) * 7) : 128);
+        } else {
+          stopBgm();
+        }
+        sfxClick();
+      }
+      function toggleSfx() {
+        state.sfxOn = !state.sfxOn;
+        savePrefs();
+        syncAudioButtons();
+        if (state.sfxOn) sfxClick();
+      }
+
+      // ---------- FX ----------
+      function flashScreen(kind) {
+        els.flash.className = "";
+        void els.flash.offsetWidth;
+        els.flash.classList.add("flash-on");
+        if (kind === "combo") els.flash.classList.add("flash-combo");
+        if (kind === "warn") els.flash.classList.add("flash-warn");
+        setTimeout(() => els.flash.classList.remove("flash-on"), 120);
+      }
+
+      function spawnBurst(color) {
+        const rect = els.questionBox.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        for (let i = 0; i < 12; i++) {
+          const p = document.createElement("div");
+          p.className = "particle";
+          const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.35;
+          const dist = 55 + Math.random() * 95;
+          p.style.left = `${cx}px`;
+          p.style.top = `${cy}px`;
+          p.style.background = color || "#22c55e";
+          p.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+          p.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+          els.burst.appendChild(p);
+          setTimeout(() => p.remove(), 600);
+        }
+      }
+
+      let comboTimer = null;
+      function showComboBanner(streak) {
+        let label = "";
+        if (streak === 3) label = "TRIPLE! ×3";
+        else if (streak === 5) label = "ON FIRE! ×5";
+        else if (streak === 8) label = "MANIAC! ×8";
+        else if (streak === 12) label = "SAVAGE! ×12";
+        else if (streak > 12 && streak % 5 === 0) label = `LEGENDARY! ×${streak}`;
+        if (!label) return false;
+        els.comboBanner.textContent = label;
+        els.comboBanner.classList.add("show");
+        clearTimeout(comboTimer);
+        comboTimer = setTimeout(() => els.comboBanner.classList.remove("show"), 950);
+        return true;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2000);
+      }
+
+      // ---------- Question Generators ----------
+      const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+      function makeQ(a, op, b, hint) {
+        const ans = op === "+" ? a + b : a - b;
+        const label = `${a} ${op} ${b}`;
+        return { key: `${a}${op}${b}`, label, answer: ans, hint: hint || "", op };
+      }
+
+      function generateByGen(gen, allowSub = true) {
+        const canSub = allowSub !== false;
+        switch (gen) {
+          case "make10": {
+            const x = rand(1, 9);
+            if (!canSub || Math.random() < 0.45) {
+              return { key: `m10+${x}`, label: `${x} + ? = 10`, answer: 10 - x, hint: "Pasangan ke 10", op: "+" };
+            }
+            return makeQ(10, "−", x, "Pasangan ke 10");
+          }
+          case "add_1d": {
+            const a = rand(2, 9), b = rand(2, 9);
+            return makeQ(a, "+", b);
+          }
+          case "sub_teen": {
+            const a = rand(10, 18);
+            const b = rand(Math.max(2, a - 9), 9);
+            return makeQ(a, "−", b, "Turun ke 10 dulu");
+          }
+          case "mix_1d": {
+            return (!canSub || Math.random() < 0.5)
+              ? generateByGen("add_1d", canSub)
+              : generateByGen("sub_teen", canSub);
+          }
+          case "bridge_add": {
+            const tens = rand(1, 8) * 10;
+            const u = rand(3, 9);
+            const b = rand(Math.max(10 - u + 1, 4), 9);
+            return makeQ(tens + u, "+", b, `Lompat ke ${tens + 10}`);
+          }
+          case "bridge_sub": {
+            const tens = rand(2, 9) * 10;
+            const u = rand(1, 6);
+            const b = rand(Math.max(u + 1, 4), 9);
+            return makeQ(tens + u, "−", b, `Turun ke ${tens}`);
+          }
+          case "near_ten": {
+            const a = rand(21, 79);
+            if (canSub && Math.random() < 0.4) {
+              const k = pick([9, 19, 29, 10, 20, 30]);
+              const base = Math.max(a, k + 11);
+              return makeQ(base, "−", k, k % 10 === 9 ? `−${k + 1} lalu +1` : "");
+            }
+            const k = pick([9, 19, 29, 10, 20, 30, 40]);
+            return makeQ(a, "+", k, k % 10 === 9 ? `+${k + 1} lalu −1` : "");
+          }
+          case "two_clean": {
+            if (canSub && Math.random() < 0.5) {
+              const d1 = rand(4, 9), d2 = rand(1, d1 - 1);
+              const u1 = rand(3, 9), u2 = rand(1, u1);
+              return makeQ(d1 * 10 + u1, "−", d2 * 10 + u2);
+            }
+            const d1 = rand(1, 6), d2 = rand(1, 9 - d1);
+            const u1 = rand(1, 6), u2 = rand(1, 9 - u1);
+            return makeQ(d1 * 10 + u1, "+", d2 * 10 + u2);
+          }
+          case "two_carry": {
+            const d1 = rand(1, 6), d2 = rand(1, 8 - d1);
+            const u1 = rand(4, 9), u2 = rand(10 - u1, 9);
+            return makeQ(d1 * 10 + u1, "+", d2 * 10 + u2, "Tambah puluhan dulu");
+          }
+          case "two_borrow": {
+            const d1 = rand(4, 9), d2 = rand(1, d1 - 2);
+            const u1 = rand(0, 6), u2 = rand(u1 + 1, 9);
+            return makeQ(d1 * 10 + u1, "−", d2 * 10 + u2, "Kurang puluhan dulu");
+          }
+          case "comp100": {
+            const b = rand(11, 89);
+            if (b % 10 === 0) return makeQ(100, "−", b + rand(1, 9), "Depan 9, blk 10");
+            return makeQ(100, "−", b, "Depan 9, blk 10");
+          }
+          case "boss":
+          default: {
+            const pool = canSub
+              ? ["bridge_add", "bridge_sub", "near_ten", "two_carry", "two_borrow", "comp100", "add_3d_light"]
+              : ["bridge_add", "near_ten", "two_carry", "add_3d_light"];
+            const chosen = pick(pool);
+            if (chosen === "add_3d_light") {
+              const base = rand(12, 38) * 10 + rand(1, 9);
+              const k = pick([15, 25, 35, 45, 9, 19, 29, 30, 40, 50]);
+              return makeQ(base, canSub && Math.random() < 0.45 ? "−" : "+", k);
+            }
+            return generateByGen(chosen, canSub);
+          }
+        }
+      }
+
+      function generateUnique(gen, allowSub, seen) {
+        let q = null;
+        for (let i = 0; i < 25; i++) {
+          q = generateByGen(gen, allowSub);
+          if (q.key !== state.lastQKey && (!seen || !seen.has(q.key))) break;
+        }
+        state.lastQKey = q.key;
+        return q;
+      }
+
+      function generateByFreePreset(preset, allowSub) {
+        if (preset === "dasar") return generateByGen(pick(["make10", "add_1d", "sub_teen", "mix_1d"]), allowSub);
+        if (preset === "bridge") return generateByGen(pick(allowSub ? ["bridge_add", "bridge_sub", "near_ten"] : ["bridge_add", "near_ten"]), allowSub);
+        if (preset === "two") return generateByGen(pick(allowSub ? ["two_clean", "two_carry", "two_borrow"] : ["two_clean", "two_carry"]), allowSub);
+        if (preset === "comp100") return generateByGen("comp100", true);
+        return generateByGen("boss", allowSub);
+      }
+
+      function generateBySurvivalTier(tier) {
+        if (tier <= 1) return generateUnique("make10", true);
+        if (tier === 2) return generateUnique("mix_1d", true);
+        if (tier === 3) return generateUnique(pick(["bridge_add", "bridge_sub"]), true);
+        if (tier === 4) return generateUnique("near_ten", true);
+        if (tier === 5) return generateUnique("comp100", true);
+        if (tier === 6) return generateUnique(pick(["two_clean", "two_carry"]), true);
+        return generateUnique("boss", true);
+      }
+
+      // ---------- Screen & Menu Render ----------
+      function showScreen(name) {
+        els.screenMenu.classList.toggle("active", name === "menu");
+        els.screenGame.classList.toggle("active", name === "game");
+        els.screenResult.classList.toggle("active", name === "result");
+      }
+
+      function renderStars(count, max = 3) {
+        let html = "";
+        for (let i = 1; i <= max; i++) {
+          html += i <= count ? "★" : `<span class="dim">★</span>`;
+        }
+        return html;
+      }
+
+      function renderMenu() {
+        syncAudioButtons();
+        if (engine) {
+          const s = engine.getSummary(LEVELS.length, ROUNDS_PER_LEVEL);
+          els.statStreak.textContent = `${s.dailyStreak}h`;
+          els.statMastered.textContent = `${s.masteredCount}/${LEVELS.length}`;
+          els.statStars.textContent = `${s.totalStars}/${s.maxStars}`;
+
+          if (s.bestSurvival) {
+            els.survBestTag.textContent = `Rekor: ${s.bestSurvival.score} poin · Tier ${s.bestSurvival.maxTier || 1}`;
+          } else {
+            els.survBestTag.textContent = "Belum ada rekor — ayo cetak yang pertama!";
+          }
+
+          els.survivalHsList.innerHTML = "";
+          const survScores = s.survivalHistory || [];
+          if (!survScores.length) {
+            els.survivalHsList.innerHTML = `<li class="hs-empty">Belum ada riwayat Survival.</li>`;
+          } else {
+            survScores.slice(0, 5).forEach((rec, i) => {
+              const li = document.createElement("li");
+              li.className = "hs-item";
+              li.innerHTML = `<span>#${i + 1} · <strong>${rec.score}</strong> benar</span><span class="tabular" style="color:var(--text-muted)">Tier ${rec.maxTier || 1} · ${rec.accuracy || 0}%</span>`;
+              els.survivalHsList.appendChild(li);
+            });
+          }
+        }
+
+        // Path list
+        els.pathList.innerHTML = "";
+        const unlockedMax = engine ? engine.getSummary(LEVELS.length, ROUNDS_PER_LEVEL).unlockedLevel : 1;
+        LEVELS.forEach((lv) => {
+          const st = engine ? engine.getLevelState(lv.id) : { unlocked: lv.id === 1, roundsPassed: 0, bestStars: 0, bestAvgMs: null };
+          const isMastered = st.roundsPassed >= ROUNDS_PER_LEVEL;
+          const isCurrent = st.unlocked && !isMastered && lv.id === unlockedMax;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "level-node" + (st.unlocked ? "" : " locked") + (isMastered ? " mastered" : "") + (isCurrent ? " current" : "");
+          btn.innerHTML = `
+            <div class="lv-badge">${st.unlocked ? (isMastered ? "✓" : lv.id) : "🔒"}</div>
+            <div class="lv-body">
+              <div class="lv-title">Lv.${lv.id} · ${lv.title}</div>
+              <div class="lv-desc">${lv.desc}</div>
+              <div class="lv-meta tabular">
+                <span>Target ≤ ${(lv.targetMs / 1000).toFixed(1)} dtk</span>
+                ${st.bestAvgMs ? `<span>· Terbaik ${(st.bestAvgMs / 1000).toFixed(1)} dtk</span>` : ""}
+              </div>
+            </div>
+            <div class="lv-right">
+              <div class="stars">${renderStars(st.bestStars)}</div>
+              <span class="round-pill ${isMastered ? "done" : ""}">${isMastered ? "LULUS" : `Ronde ${Math.min(st.roundsPassed + 1, ROUNDS_PER_LEVEL)}/${ROUNDS_PER_LEVEL}`}</span>
+            </div>
+          `;
+          btn.addEventListener("click", () => {
+            if (!st.unlocked) { sfxWrong(); showToast(`Luluskan Level ${lv.id - 1} dulu ya!`); return; }
+            sfxClick();
+            const roundIdx = Math.min(st.roundsPassed, ROUNDS_PER_LEVEL - 1);
+            startPathRound(lv.id, isMastered ? 0 : roundIdx);
+          });
+          els.pathList.appendChild(btn);
+        });
+
+        // Free mode highscores
+        els.selectedModeTag.textContent = FREE_META[state.preset];
+        els.hsModeName.textContent = FREE_META[state.preset];
+        els.presetGrid.querySelectorAll(".preset-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === state.preset));
+        els.durationRow.querySelectorAll(".dur-btn").forEach((b) => b.classList.toggle("active", Number(b.dataset.dur) === state.duration));
+        els.toggleSub.classList.toggle("on", state.includeSub);
+        els.toggleSub.setAttribute("aria-checked", String(state.includeSub));
+        els.toggleNumpad.classList.toggle("on", state.useNumpad);
+        els.toggleNumpad.setAttribute("aria-checked", String(state.useNumpad));
+
+        const hsAll = safeRead(FREE_SCORES_KEY, {});
+        const list = hsAll[state.preset] || [];
+        els.hsList.innerHTML = "";
+        if (!list.length) {
+          els.hsList.innerHTML = `<li class="hs-empty">Belum ada skor di paket ini.</li>`;
+        } else {
+          list.slice(0, 5).forEach((rec, i) => {
+            const li = document.createElement("li");
+            li.className = "hs-item";
+            li.innerHTML = `<span>#${i + 1} · <strong>${rec.score}</strong> soal</span><span class="tabular" style="color:var(--text-muted)">${rec.duration}d · ${rec.accuracy}%</span>`;
+            els.hsList.appendChild(li);
+          });
+        }
+      }
+
+      // ---------- Game Flow ----------
+      function stopLoop() {
+        state.running = false;
+        if (state.timerId) { cancelAnimationFrame(state.timerId); state.timerId = null; }
+        stopBgm();
+      }
+
+      function focusInput() {
+        els.answerInput.value = "";
+        if (!state.useNumpad) {
+          setTimeout(() => els.answerInput.focus(), 30);
+        }
+      }
+
+      function syncNumpad() {
+        els.numpadWrap.classList.toggle("hidden", !state.useNumpad);
+        if (state.useNumpad) {
+          els.answerInput.setAttribute("readonly", "readonly");
+        } else {
+          els.answerInput.removeAttribute("readonly");
+        }
+      }
+
+      function presentQuestion(q, isRequeue) {
+        state.currentQ = q;
+        state.qStartMs = performance.now();
+        els.questionText.textContent = q.label;
+        els.questionHint.textContent = q.hint ? `Trik: ${q.hint}` : "";
+        els.requeueBadge.classList.toggle("show", Boolean(isRequeue));
+        els.speedHint.textContent = "Ketik angka langsung — otomatis lanjut tanpa Enter";
+        els.speedHint.className = "speed-hint";
+        focusInput();
+      }
+
+      function startPathRound(levelId, roundIdx) {
+        const lv = LEVELS.find((l) => l.id === levelId) || LEVELS[0];
+        state.mode = "path";
+        state.activeLevelId = lv.id;
+        state.activeRoundIdx = roundIdx;
+        state.targetMs = lv.targetMs;
+        state.score = 0;
+        state.streak = 0;
+        state.bestStreak = 0;
+        state.answers = [];
+        state.seenKeys = new Set();
+        state.cleanCount = 0;
+        state.firstPassCount = 0;
+        state.queue = [];
+
+        for (let i = 0; i < ROUND_LEN; i++) {
+          const q = generateUnique(lv.gen, true, state.seenKeys);
+          state.seenKeys.add(q.key);
+          state.queue.push({ q, requeue: false });
+        }
+
+        state.running = true;
+        showScreen("game");
+        syncNumpad();
+        els.tierDots.classList.remove("show");
+        els.hudLeftBox.classList.remove("urgent");
+        els.hudThirdBox.classList.remove("urgent");
+        els.hudLeftLabel.textContent = "Soal";
+        els.hudScoreLabel.textContent = "Bersih";
+        els.hudThirdLabel.textContent = "Streak";
+        els.gameModeLabel.textContent = `Lv.${lv.id} · ${roundIdx === 0 ? "Pemanasan" : "Uji Lulus"} · ${lv.title}`;
+
+        sfxStart();
+        startBgm(128);
+        nextPathQuestion();
+        startRaf();
+      }
+
+      function nextPathQuestion() {
+        if (!state.queue.length) {
+          finishPathRound();
+          return;
+        }
+        const item = state.queue[0];
+        els.hudLeft.textContent = `${Math.min(state.firstPassCount + 1, ROUND_LEN)}/${ROUND_LEN}`;
+        els.hudScore.textContent = String(state.cleanCount);
+        els.hudThird.textContent = String(state.streak);
+        presentQuestion(item.q, item.requeue);
+      }
+
+      function startSurvival() {
+        state.mode = "survival";
+        state.score = 0;
+        state.streak = 0;
+        state.bestStreak = 0;
+        state.answers = [];
+        state.survTimeLeft = 20;
+        state.survTier = 1;
+        state.survTierProgress = 0;
+        state.survMaxTier = 1;
+        state.survLastTick = performance.now();
+        state.survWarned = false;
+        state.running = true;
+
+        showScreen("game");
+        syncNumpad();
+        els.tierDots.classList.add("show");
+        updateTierDots();
+        els.hudLeftLabel.textContent = "Waktu";
+        els.hudScoreLabel.textContent = "Skor";
+        els.hudThirdLabel.textContent = "Tier";
+        els.hudThird.textContent = "1";
+        els.gameModeLabel.textContent = "Survival Adaptif · +/−";
+
+        sfxStart();
+        startBgm(132);
+        presentQuestion(generateBySurvivalTier(1), false);
+        startRaf();
+      }
+
+      function updateTierDots() {
+        els.tierDots.querySelectorAll(".tier-dot").forEach((d, idx) => {
+          d.classList.toggle("on", idx < state.survTierProgress);
+        });
+      }
+
+      function startFree() {
+        state.mode = "free";
+        state.freeDuration = state.duration;
+        state.freeLeft = state.duration;
+        state.freeStartWall = performance.now();
+        state.freeWarnSec = -1;
+        state.score = 0;
+        state.streak = 0;
+        state.bestStreak = 0;
+        state.answers = [];
+        state.running = true;
+
+        showScreen("game");
+        syncNumpad();
+        els.tierDots.classList.remove("show");
+        els.hudLeftLabel.textContent = "Sisa";
+        els.hudScoreLabel.textContent = "Benar";
+        els.hudThirdLabel.textContent = "Streak";
+        els.gameModeLabel.textContent = `Bebas · ${FREE_META[state.preset]}`;
+
+        sfxStart();
+        startBgm(128);
+        presentQuestion(generateByFreePreset(state.preset, state.includeSub), false);
+        startRaf();
+      }
+
+      function startRaf() {
+        if (state.timerId) cancelAnimationFrame(state.timerId);
+        function loop(now) {
+          if (!state.running) return;
+          if (state.mode === "path") {
+            const elapsed = now - state.qStartMs;
+            const ratio = Math.max(0, 1 - elapsed / state.targetMs);
+            els.paceFill.style.transform = `scaleX(${ratio})`;
+            els.paceFill.classList.toggle("warn", ratio < 0.28);
+          } else if (state.mode === "survival") {
+            const dt = (now - state.survLastTick) / 1000;
+            state.survLastTick = now;
+            state.survTimeLeft -= dt;
+            if (state.survTimeLeft <= 0) {
+              state.survTimeLeft = 0;
+              finishSurvival();
+              return;
+            }
+            els.hudLeft.textContent = `${state.survTimeLeft.toFixed(1)}d`;
+            const urgent = state.survTimeLeft <= 5;
+            els.hudLeftBox.classList.toggle("urgent", urgent);
+            if (urgent && Math.floor(state.survTimeLeft) !== state.survWarned) {
+              state.survWarned = Math.floor(state.survTimeLeft);
+              sfxUrgent();
+            }
+            const ratio = Math.max(0, Math.min(1, state.survTimeLeft / 20));
+            els.paceFill.style.transform = `scaleX(${ratio})`;
+            els.paceFill.classList.toggle("warn", urgent);
+          } else if (state.mode === "free") {
+            const elapsed = (now - state.freeStartWall) / 1000;
+            state.freeLeft = Math.max(0, state.freeDuration - elapsed);
+            if (state.freeLeft <= 0) {
+              finishFree();
+              return;
+            }
+            els.hudLeft.textContent = `${Math.ceil(state.freeLeft)}d`;
+            const urgent = state.freeLeft <= 10;
+            els.hudLeftBox.classList.toggle("urgent", urgent);
+            if (urgent && Math.ceil(state.freeLeft) !== state.freeWarnSec) {
+              state.freeWarnSec = Math.ceil(state.freeLeft);
+              sfxUrgent();
+            }
+            const ratio = state.freeLeft / state.freeDuration;
+            els.paceFill.style.transform = `scaleX(${ratio})`;
+            els.paceFill.classList.toggle("warn", urgent);
+          }
+          state.timerId = requestAnimationFrame(loop);
+        }
+        state.timerId = requestAnimationFrame(loop);
+      }
+
+      // ---------- Answer Handling (Auto-Submit without Enter) ----------
+      function handleCorrect(elapsedMs) {
+        state.streak += 1;
+        state.bestStreak = Math.max(state.bestStreak, state.streak);
+        const comboHit = showComboBanner(state.streak);
+        flashScreen(comboHit ? "combo" : "ok");
+        spawnBurst(comboHit ? "#f59e0b" : "#22c55e");
+        els.questionBox.classList.remove("pop", "shake");
+        void els.questionBox.offsetWidth;
+        els.questionBox.classList.add("pop");
+
+        if (comboHit) sfxMilestone();
+        else sfxCorrect(state.streak);
+
+        if (state.mode === "path") {
+          const item = state.queue.shift();
+          if (!item.requeue) {
+            state.cleanCount += 1;
+            state.firstPassCount += 1;
+            state.answers.push({ key: item.q.key, label: item.q.label, answer: item.q.answer, ms: elapsedMs, clean: true });
+          }
+          nextPathQuestion();
+        } else if (state.mode === "survival") {
+          state.score += 1;
+          state.answers.push({ key: state.currentQ.key, label: state.currentQ.label, answer: state.currentQ.answer, ms: elapsedMs, clean: true });
+          const bonus = Math.max(1.2, 2.8 - state.survTier * 0.18);
+          state.survTimeLeft = Math.min(25, state.survTimeLeft + bonus);
+          state.survTierProgress += 1;
+          if (state.survTierProgress >= 5) {
+            state.survTierProgress = 0;
+            state.survTier += 1;
+            state.survMaxTier = Math.max(state.survMaxTier, state.survTier);
+            sfxTierUp();
+            showToast(`⚡ TIER ${state.survTier}! Tempo naik!`);
+            if (state.bgmOn) startBgm(Math.min(172, 132 + (state.survTier - 1) * 7));
+          }
+          updateTierDots();
+          els.hudScore.textContent = String(state.score);
+          els.hudThird.textContent = String(state.survTier);
+          presentQuestion(generateBySurvivalTier(state.survTier), false);
+        } else {
+          state.score += 1;
+          state.answers.push({ key: state.currentQ.key, label: state.currentQ.label, answer: state.currentQ.answer, ms: elapsedMs, clean: true });
+          els.hudScore.textContent = String(state.score);
+          els.hudThird.textContent = String(state.streak);
+          presentQuestion(generateByFreePreset(state.preset, state.includeSub), false);
+        }
+      }
+
+      function markWrong(reasonText) {
+        state.streak = 0;
+        sfxWrong();
+        flashScreen("warn");
+        els.questionBox.classList.remove("shake", "pop");
+        void els.questionBox.offsetWidth;
+        els.questionBox.classList.add("shake");
+        els.speedHint.textContent = reasonText || `Jawabannya: ${state.currentQ.answer}`;
+        els.speedHint.className = "speed-hint warn";
+
+        if (state.mode === "path") {
+          const item = state.queue.shift();
+          if (!item.requeue) {
+            state.firstPassCount += 1;
+            state.answers.push({ key: item.q.key, label: item.q.label, answer: item.q.answer, ms: performance.now() - state.qStartMs, clean: false });
+          }
+          const insertAt = Math.min(state.queue.length, 2);
+          state.queue.splice(insertAt, 0, { q: item.q, requeue: true });
+          els.hudThird.textContent = "0";
+          setTimeout(() => { if (state.running) nextPathQuestion(); }, 650);
+        } else if (state.mode === "survival") {
+          state.answers.push({ key: state.currentQ.key, label: state.currentQ.label, answer: state.currentQ.answer, ms: performance.now() - state.qStartMs, clean: false });
+          state.survTimeLeft = Math.max(0, state.survTimeLeft - 2);
+          setTimeout(() => {
+            if (state.running) presentQuestion(generateBySurvivalTier(state.survTier), false);
+          }, 550);
+        } else {
+          state.answers.push({ key: state.currentQ.key, label: state.currentQ.label, answer: state.currentQ.answer, ms: performance.now() - state.qStartMs, clean: false });
+          els.hudThird.textContent = "0";
+          setTimeout(() => {
+            if (state.running) presentQuestion(generateByFreePreset(state.preset, state.includeSub), false);
+          }, 550);
+        }
+      }
+
+      function processDigits(raw) {
+        if (!state.running || !state.currentQ) return;
+        const clean = String(raw || "").replace(/[^0-9]/g, "");
+        els.answerInput.value = clean;
+        if (!clean) return;
+        const target = String(state.currentQ.answer);
+        if (clean === target) {
+          handleCorrect(performance.now() - state.qStartMs);
+        } else if (clean.length >= target.length) {
+          markWrong(`Belum tepat! ${state.currentQ.label} = ${target}`);
+          els.answerInput.value = "";
+        }
+      }
+
+      // ---------- Post Result to Local Studio Server (Optional) ----------
+      function postToStudio(payload) {
+        try {
+          fetch("/api/drill", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }).catch(() => {});
+        } catch {}
+      }
+
+      function buildWeakList() {
+        const sorted = [...state.answers].sort((a, b) => {
+          if (a.clean !== b.clean) return a.clean ? 1 : -1;
+          return b.ms - a.ms;
+        });
+        const weak = sorted.filter((a) => !a.clean || a.ms > 3500).slice(0, 6);
+        els.resultWeakList.innerHTML = "";
+        if (!weak.length) {
+          els.resultWeakList.innerHTML = `<li class="hs-empty">Mantap! Semua soal bersih &amp; cepat.</li>`;
+        } else {
+          weak.forEach((w) => {
+            const li = document.createElement("li");
+            li.className = "weak-item";
+            const status = w.clean ? `<span style="color:var(--amber)">${(w.ms / 1000).toFixed(1)}d</span>` : `<span style="color:var(--rose)">SALAH</span>`;
+            li.innerHTML = `<span>${w.label} = <strong>${w.answer}</strong></span>${status}`;
+            els.resultWeakList.appendChild(li);
+          });
+        }
+        return weak;
+      }
+
+      function showTips(weak) {
+        const tips = [];
+        if (weak.some((w) => w.label.includes("100 −"))) {
+          tips.push("Komplemen 100: pakai rumus cepat 'depan jadi 9, belakang jadi 10' (mis. 100 − 37 → 63).");
+        }
+        if (weak.some((w) => w.label.includes("−"))) {
+          tips.push("Untuk pengurangan lompat puluhan, berhenti di kelipatan 10 dulu (mis. 34 − 7 → 34 − 4 − 3 = 27).");
+        }
+        if (weak.some((w) => w.label.includes("+ 9") || w.label.includes("+ 19") || w.label.includes("− 9"))) {
+          tips.push("±9 atau ±19: bulatkan ke ±10 atau ±20 dulu, lalu geser 1.");
+        }
+        if (weak.some((w) => w.label.includes("? = 10") || w.label.startsWith("10 −"))) {
+          tips.push("Pasangan 10 (1-9, 2-8, 3-7, 4-6, 5-5) adalah akar semua refleks. Ulangi Level 1 sampai < 2 dtk.");
+        }
+        els.tipsBox.style.display = tips.length ? "flex" : "none";
+        els.tipsList.innerHTML = tips.map((t) => `<li>${t}</li>`).join("");
+      }
+
+      function finishPathRound() {
+        stopLoop();
+        const lv = LEVELS.find((l) => l.id === state.activeLevelId);
+        const total = ROUND_LEN;
+        const avgMs = state.answers.length
+          ? state.answers.reduce((s, a) => s + a.ms, 0) / state.answers.length
+          : 0;
+        const accPct = Math.round((state.cleanCount / total) * 100);
+
+        let ev = { passed: accPct >= 90 && avgMs <= lv.targetMs, stars: 0, passedAcc: accPct >= 90, passedSpeed: avgMs <= lv.targetMs, levelCompleted: false };
+        if (engine) {
+          ev = engine.evaluateRound({
+            levelId: lv.id,
+            roundIndex: state.activeRoundIdx,
+            totalQuestions: total,
+            cleanCorrect: state.cleanCount,
+            avgMs,
+            targetMs: lv.targetMs,
+            totalLevels: LEVELS.length,
+            roundsPerLevel: ROUNDS_PER_LEVEL,
+            minAccuracy: 0.9,
+          });
+        }
+
+        if (ev.passed) sfxWin();
+        else sfxWrong();
+
+        els.resultHero.className = "result-hero " + (ev.passed ? "pass" : "fail");
+        els.resultRecordPill.classList.toggle("show", ev.levelCompleted);
+        els.resultRecordPill.textContent = ev.levelCompleted ? "LEVEL LULUS!" : "";
+        els.resultStars.innerHTML = renderStars(ev.stars || 0);
+        els.resultModeLabel.textContent = `Lv.${lv.id} · ${state.activeRoundIdx === 0 ? "Pemanasan" : "Uji Lulus"} · ${lv.title}`;
+        els.resultScore.textContent = `${accPct}%`;
+        els.resultComment.textContent = ev.passed
+          ? (ev.levelCompleted ? `Mantap! Level ${lv.id} tuntas. Level berikutnya sudah terbuka.` : "Pemanasan lulus! Sekarang masuk ronde Uji Lulus.")
+          : "Belum lolos gerbang. Perbaiki soal lemah di bawah lalu ulangi.";
+
+        els.gateChecks.style.display = "grid";
+        els.gateAcc.className = "gate-box " + (ev.passedAcc ? "ok" : "no");
+        els.gateAcc.textContent = `Akurasi: ${accPct}% (target ≥90%)`;
+        els.gateSpeed.className = "gate-box " + (ev.passedSpeed ? "ok" : "no");
+        els.gateSpeed.textContent = `Rata-rata: ${(avgMs / 1000).toFixed(1)}d (≤${(lv.targetMs / 1000).toFixed(1)}d)`;
+
+        els.metric1.textContent = `${state.cleanCount}/${total}`;
+        els.metric1Lbl.textContent = "Bersih";
+        els.metric2.textContent = `${(avgMs / 1000).toFixed(1)}d`;
+        els.metric2Lbl.textContent = "Rata-rata";
+        els.metric3.textContent = String(state.bestStreak);
+        els.metric3Lbl.textContent = "Max Streak";
+
+        const weak = buildWeakList();
+        showTips(weak);
+
+        state.lastReportPrompt = `Evaluasi drill Refleks +/− (Lv.${lv.id} ${lv.title}, Ronde ${state.activeRoundIdx + 1}): ${accPct}% (${state.cleanCount}/${total}), rata-rata ${(avgMs / 1000).toFixed(1)} dtk/soal (target ${(lv.targetMs / 1000).toFixed(1)} dtk), status: ${ev.passed ? "LULUS" : "ULANG"}. Lemah di: ${weak.map((w) => `${w.label} (${w.clean ? (w.ms / 1000).toFixed(1) + "d" : "salah"})`).join(", ") || "tidak ada"}.`;
+
+        postToStudio({
+          module: "add-sub-tiu",
+          mode: `lv${lv.id}-r${state.activeRoundIdx + 1}`,
+          title: lv.title,
+          accuracy: accPct,
+          cleanCorrect: state.cleanCount,
+          totalQuestions: total,
+          avgSec: Number((avgMs / 1000).toFixed(2)),
+          maxStreak: state.bestStreak,
+          passed: ev.passed,
+        });
+
+        if (ev.passed && ev.levelCompleted && lv.id < LEVELS.length) {
+          els.btnResultPrimary.textContent = `Lanjut Lv.${lv.id + 1} →`;
+          state.nextAction = () => startPathRound(lv.id + 1, 0);
+        } else if (ev.passed && !ev.levelCompleted) {
+          els.btnResultPrimary.textContent = "Masuk Uji Lulus →";
+          state.nextAction = () => startPathRound(lv.id, 1);
+        } else {
+          els.btnResultPrimary.textContent = "Ulangi Ronde Ini ↻";
+          state.nextAction = () => startPathRound(lv.id, state.activeRoundIdx);
+        }
+        showScreen("result");
+      }
+
+      function finishSurvival() {
+        stopLoop();
+        sfxWin();
+        const total = state.answers.length;
+        const clean = state.answers.filter((a) => a.clean).length;
+        const accPct = total ? Math.round((clean / total) * 100) : 0;
+        const avgMs = total ? state.answers.reduce((s, a) => s + a.ms, 0) / total : 0;
+
+        let isNew = false;
+        if (engine && engine.recordSurvival) {
+          const r = engine.recordSurvival({ score: state.score, maxTier: state.survMaxTier, accuracy: accPct, avgMs });
+          isNew = Boolean(r && r.isNewRecord);
+        }
+
+        els.resultHero.className = "result-hero pass";
+        els.resultRecordPill.classList.toggle("show", isNew);
+        els.resultRecordPill.textContent = "REKOR BARU!";
+        els.resultStars.innerHTML = "";
+        els.resultModeLabel.textContent = `Survival Adaptif · Tier Tertinggi ${state.survMaxTier}`;
+        els.resultScore.textContent = `${state.score} Benar`;
+        els.resultComment.textContent = isNew ? "Gila! Rekor Survival baru terpecahkan!" : "Bagus! Gas lagi biar tembus tier berikutnya.";
+        els.gateChecks.style.display = "none";
+        els.metric1.textContent = `${accPct}%`; els.metric1Lbl.textContent = "Akurasi";
+        els.metric2.textContent = `${(avgMs / 1000).toFixed(1)}d`; els.metric2Lbl.textContent = "Rata-rata";
+        els.metric3.textContent = `T${state.survMaxTier}`; els.metric3Lbl.textContent = "Max Tier";
+
+        const weak = buildWeakList();
+        showTips(weak);
+        state.lastReportPrompt = `Evaluasi Survival Refleks +/−: ${state.score} benar, Tier ${state.survMaxTier}, akurasi ${accPct}%, rata-rata ${(avgMs / 1000).toFixed(1)} dtk/soal.`;
+        els.btnResultPrimary.textContent = "Main Survival Lagi ↻";
+        state.nextAction = () => startSurvival();
+        showScreen("result");
+      }
+
+      function finishFree() {
+        stopLoop();
+        sfxWin();
+        const total = state.answers.length;
+        const clean = state.answers.filter((a) => a.clean).length;
+        const accPct = total ? Math.round((clean / total) * 100) : 0;
+        const avgMs = total ? state.answers.reduce((s, a) => s + a.ms, 0) / total : 0;
+
+        const all = safeRead(FREE_SCORES_KEY, {});
+        const list = Array.isArray(all[state.preset]) ? all[state.preset] : [];
+        const prevBest = list.length ? list[0].score : 0;
+        list.push({ score: state.score, duration: state.freeDuration, accuracy: accPct, date: new Date().toISOString() });
+        list.sort((a, b) => b.score - a.score);
+        all[state.preset] = list.slice(0, 10);
+        safeWrite(FREE_SCORES_KEY, all);
+
+        els.resultHero.className = "result-hero pass";
+        els.resultRecordPill.classList.toggle("show", state.score > prevBest && state.score > 0);
+        els.resultRecordPill.textContent = "REKOR BARU!";
+        els.resultStars.innerHTML = "";
+        els.resultModeLabel.textContent = `Mode Bebas · ${FREE_META[state.preset]} · ${state.freeDuration} dtk`;
+        els.resultScore.textContent = `${state.score} Soal`;
+        els.resultComment.textContent = `Akurasi ${accPct}% dengan ritme ${(avgMs / 1000).toFixed(1)} detik/soal.`;
+        els.gateChecks.style.display = "none";
+        els.metric1.textContent = `${accPct}%`; els.metric1Lbl.textContent = "Akurasi";
+        els.metric2.textContent = `${(avgMs / 1000).toFixed(1)}d`; els.metric2Lbl.textContent = "Rata-rata";
+        els.metric3.textContent = String(state.bestStreak); els.metric3Lbl.textContent = "Max Streak";
+
+        const weak = buildWeakList();
+        showTips(weak);
+        state.lastReportPrompt = `Evaluasi Mode Bebas Refleks +/− (${FREE_META[state.preset]}, ${state.freeDuration}d): ${state.score} benar, akurasi ${accPct}%, rata-rata ${(avgMs / 1000).toFixed(1)} dtk/soal.`;
+        els.btnResultPrimary.textContent = "Ulangi Mode Bebas ↻";
+        state.nextAction = () => startFree();
+        showScreen("result");
+      }
+
+      // ---------- Events ----------
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sfxTab();
+          state.tab = btn.dataset.tab;
+          savePrefs();
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${state.tab}`));
+          renderMenu();
+        });
+      });
+
+      els.btnBgmMenu.addEventListener("click", toggleBgm);
+      els.btnBgmGame.addEventListener("click", toggleBgm);
+      els.btnSfxMenu.addEventListener("click", toggleSfx);
+      els.btnSfxGame.addEventListener("click", toggleSfx);
+
+      els.presetGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest(".preset-btn");
+        if (!btn) return;
+        sfxClick();
+        state.preset = btn.dataset.preset;
+        savePrefs();
+        renderMenu();
+      });
+
+      els.durationRow.addEventListener("click", (e) => {
+        const btn = e.target.closest(".dur-btn");
+        if (!btn) return;
+        sfxClick();
+        state.duration = Number(btn.dataset.dur);
+        savePrefs();
+        renderMenu();
+      });
+
+      els.toggleSub.addEventListener("click", () => {
+        sfxClick();
+        state.includeSub = !state.includeSub;
+        savePrefs();
+        renderMenu();
+      });
+
+      els.toggleNumpad.addEventListener("click", () => {
+        sfxClick();
+        state.useNumpad = !state.useNumpad;
+        savePrefs();
+        renderMenu();
+      });
+
+      $("btn-start-survival").addEventListener("click", () => { sfxClick(); startSurvival(); });
+      $("btn-start-free").addEventListener("click", () => { sfxClick(); startFree(); });
+      $("btn-tricks-go").addEventListener("click", () => { sfxClick(); startPathRound(1, 0); });
+
+      $("btn-quit").addEventListener("click", () => {
+        sfxClick();
+        stopLoop();
+        renderMenu();
+        showScreen("menu");
+      });
+
+      $("btn-skip-q").addEventListener("click", () => {
+        if (!state.running || !state.currentQ) return;
+        markWrong(`Dilewati → ${state.currentQ.label} = ${state.currentQ.answer}`);
+      });
+
+      els.answerInput.addEventListener("input", () => {
+        const v = els.answerInput.value.replace(/[^0-9]/g, "");
+        if (v.length > 0) sfxKey(v.length);
+        processDigits(v);
+      });
+
+      document.querySelectorAll(".np-key").forEach((k) => {
+        k.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          if (!state.running) return;
+          const val = k.dataset.np;
+          let cur = els.answerInput.value;
+          if (val === "clear") { sfxDel(); cur = ""; els.answerInput.value = ""; return; }
+          if (val === "del") { sfxDel(); cur = cur.slice(0, -1); els.answerInput.value = cur; return; }
+          cur += val;
+          sfxKey(cur.length);
+          processDigits(cur);
+        });
+      });
+
+      els.btnResultPrimary.addEventListener("click", () => {
+        sfxClick();
+        if (typeof state.nextAction === "function") state.nextAction();
+      });
+
+      els.btnResultMenu.addEventListener("click", () => {
+        sfxClick();
+        renderMenu();
+        showScreen("menu");
+      });
+
+      els.btnCopyPrompt.addEventListener("click", () => {
+        sfxClick();
+        if (navigator.clipboard && state.lastReportPrompt) {
+          navigator.clipboard.writeText(state.lastReportPrompt).then(() => {
+            showToast("Laporan disalin! Tempel ke chat untuk evaluasi.");
+          }).catch(() => showToast("Gagal menyalin otomatis."));
+        }
+      });
+
+      // Init tab & render
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${state.tab}`));
+      renderMenu();
+    })();
+  </script>
+</body>
+</html>

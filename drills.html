@@ -415,6 +415,18 @@
       // ============================================================
       const DRILLS = [
         {
+          id: "add-sub-tiu",
+          title: "Refleks +/− Drill TIU",
+          icon: "+/−",
+          category: ["Matematika", "TIU"],
+          status: "live",
+          featured: true,
+          desc: "Jalur 12 level penjumlahan & pengurangan dari Pasangan 10 sampai 2 digit simpan/pinjam & Komplemen 100. Ada Survival, Mode Bebas, dan Trik Cepat.",
+          url: "./add-sub-drill.html",
+          meta: "Lv.1–12 · Survival · Trik Cepat",
+          statKey: "add_sub_best",
+        },
+        {
           id: "speed-math-tiu",
           title: "Speed Math Drill TIU",
           icon: "×÷",
@@ -491,6 +503,22 @@
         }
       }
 
+      function readAddSubBest() {
+        try {
+          if (window.DrillEngine) {
+            const eng = window.DrillEngine.createEngine("add-sub-tiu");
+            const s = eng.getSummary(12, 2);
+            const parts = [`Lv.${s.unlockedLevel}/12`];
+            if (s.dailyStreak > 0) parts.push(`🔥 ${s.dailyStreak}h`);
+            if (s.bestSurvival) parts.push(`Survival: ${s.bestSurvival.score}`);
+            return parts.join(" · ");
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }
+
       const grid = document.getElementById("drill-grid");
       const searchInput = document.getElementById("search-input");
       const filterRow = document.getElementById("filter-row");
@@ -522,6 +550,7 @@
         }
 
         const speedBest = readSpeedMathBest();
+        const addSubBest = readAddSubBest();
 
         for (const d of filtered) {
           const isSoon = d.status === "soon";
@@ -544,7 +573,12 @@
             badgeText = "Segera";
           }
 
-          const statText = d.statKey === "speed_math_best" && speedBest ? speedBest : "";
+          const statText =
+            d.statKey === "speed_math_best" && speedBest
+              ? speedBest
+              : d.statKey === "add_sub_best" && addSubBest
+              ? addSubBest
+              : "";
           const rightMeta = isSoon
             ? `<span>${d.meta}</span>`
             : `<span class="card-cta">${d.status === "live" ? "Mulai →" : "Buka →"}</span>`;
