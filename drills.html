@@ -415,6 +415,18 @@
       // ============================================================
       const DRILLS = [
         {
+          id: "bridge-ten-tiu",
+          title: "Genapi Puluhan Terdekat",
+          icon: "→10",
+          category: ["Matematika", "TIU"],
+          status: "live",
+          featured: true,
+          desc: "Latih khusus memecah angka & lompat ke kelipatan 10 (mis. 27+8 → +3 jadi 30, +5 jadi 35). 6 level bertahap dengan jembatan visual 3 langkah.",
+          url: "./bridge-ten-drill.html",
+          meta: "Lv.1–6 · Jembatan Visual · Bebas",
+          statKey: "bridge_ten_best",
+        },
+        {
           id: "add-sub-tiu",
           title: "Refleks +/− Drill TIU",
           icon: "+/−",
@@ -519,6 +531,21 @@
         }
       }
 
+      function readBridgeTenBest() {
+        try {
+          if (window.DrillEngine) {
+            const eng = window.DrillEngine.createEngine("bridge-ten-tiu");
+            const s = eng.getSummary(6, 2);
+            const parts = [`Lv.${s.unlockedLevel}/6`];
+            if (s.dailyStreak > 0) parts.push(`🔥 ${s.dailyStreak}h`);
+            return parts.join(" · ");
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }
+
       const grid = document.getElementById("drill-grid");
       const searchInput = document.getElementById("search-input");
       const filterRow = document.getElementById("filter-row");
@@ -551,6 +578,7 @@
 
         const speedBest = readSpeedMathBest();
         const addSubBest = readAddSubBest();
+        const bridgeBest = readBridgeTenBest();
 
         for (const d of filtered) {
           const isSoon = d.status === "soon";
@@ -578,6 +606,8 @@
               ? speedBest
               : d.statKey === "add_sub_best" && addSubBest
               ? addSubBest
+              : d.statKey === "bridge_ten_best" && bridgeBest
+              ? bridgeBest
               : "";
           const rightMeta = isSoon
             ? `<span>${d.meta}</span>`
